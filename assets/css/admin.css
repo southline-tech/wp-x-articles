@@ -1,0 +1,29 @@
+.wpxa-settings .wpxa-redirect-uri {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0.35em 0.5em;
+	word-break: break-all;
+	background: #f0f0f1;
+}
+
+.wpxa-settings .wpxa-checkbox {
+	display: block;
+	margin: 0.25em 0;
+}
+
+.wpxa-settings .wpxa-status {
+	display: inline-block;
+	font-weight: 600;
+}
+
+.wpxa-settings .wpxa-status--ok {
+	color: #007017;
+}
+
+.wpxa-settings .wpxa-status--off {
+	color: #646970;
+}
+
+.wpxa-settings .wpxa-actions .button {
+	margin-right: 0.5em;
+}

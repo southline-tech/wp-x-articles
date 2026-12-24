@@ -1,0 +1,13 @@
+{
+  "name": "wp-x-articles",
+  "private": true,
+  "description": "Dev tooling: WordPress Playground sandbox and Playwright E2E for WP X Articles",
+  "scripts": {
+    "wp:start": "node playground/wp-start.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@wp-playground/cli": "^1.0.0"
+  }
+}

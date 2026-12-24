@@ -1,0 +1,28 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "preferredVersions": {
+    "php": "8.2",
+    "wp": "latest"
+  },
+  "features": {
+    "networking": false
+  },
+  "landingPage": "/wp-admin/options-general.php?page=wpxa-settings",
+  "login": true,
+  "steps": [
+    {
+      "step": "setSiteOptions",
+      "options": {
+        "permalink_structure": "/%postname%/"
+      }
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "wp-x-articles/wp-x-articles.php"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; update_option( 'wpxa_settings', array( 'client_id' => '', 'client_secret' => '', 'post_types' => array( 'post' ), 'default_mode' => 'manual', 'canonical_footer' => false, 'crosslink_enabled' => false, 'crosslink_auto_append' => false, 'kh_publish_toc_parents' => false, 'api_base' => 'https://api.x.com' ) ); ?>"
+    }
+  ]
+}
