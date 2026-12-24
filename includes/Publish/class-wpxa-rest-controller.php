@@ -58,7 +58,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'handle_publish' ),
-				'permission_callback' => array( $this, 'can_edit' ),
+				'permission_callback' => array( $this, 'can_publish' ),
 				'args'                => array(
 					'id' => array(
 						'type'              => 'integer',
@@ -75,7 +75,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'handle_draft' ),
-				'permission_callback' => array( $this, 'can_edit' ),
+				'permission_callback' => array( $this, 'can_draft' ),
 				'args'                => array(
 					'id' => array(
 						'type'              => 'integer',
@@ -92,7 +92,7 @@ final class Rest_Controller {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'handle_publish_draft' ),
-				'permission_callback' => array( $this, 'can_edit' ),
+				'permission_callback' => array( $this, 'can_publish' ),
 				'args'                => array(
 					'id' => array(
 						'type'              => 'integer',
@@ -139,7 +139,7 @@ final class Rest_Controller {
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( $this, 'handle_teaser_post' ),
-					'permission_callback' => array( $this, 'can_edit' ),
+					'permission_callback' => array( $this, 'can_publish' ),
 					'args'                => array(
 						'id' => array(
 							'type'              => 'integer',
@@ -166,13 +166,39 @@ final class Rest_Controller {
 	}
 
 	/**
-	 * Permission: edit_post for the target.
+	 * Permission: edit_post for read-only status / teaser preview.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function can_edit( $request ): bool {
 		$id = (int) $request['id'];
 		return $id > 0 && current_user_can( 'edit_post', $id );
+	}
+
+	/**
+	 * Permission: publish_post for write/publish endpoints.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 */
+	public function can_publish( $request ): bool {
+		$id = (int) $request['id'];
+		return $id > 0 && current_user_can( 'publish_post', $id );
+	}
+
+	/**
+	 * Permission for creating an X draft: publish_post, or edit_post when the WP post is already published.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 */
+	public function can_draft( $request ): bool {
+		$id = (int) $request['id'];
+		if ( $id <= 0 ) {
+			return false;
+		}
+		if ( current_user_can( 'publish_post', $id ) ) {
+			return true;
+		}
+		return current_user_can( 'edit_post', $id ) && 'publish' === get_post_status( $id );
 	}
 
 	/**
@@ -271,8 +297,14 @@ final class Rest_Controller {
 	private function respond( $result ) {
 		if ( is_wp_error( $result ) ) {
 			$data = $result->get_error_data();
+			if ( ! is_array( $data ) ) {
+				$data = array();
+			}
+			// Never expose raw upstream X API payloads to the editor.
+			unset( $data['response'] );
+
 			$status = 400;
-			if ( is_array( $data ) && isset( $data['status'] ) ) {
+			if ( isset( $data['status'] ) ) {
 				$status = (int) $data['status'];
 			}
 			if ( 'wpxa_locked' === $result->get_error_code() || 'wpxa_teaser_already_posted' === $result->get_error_code() ) {
@@ -281,10 +313,15 @@ final class Rest_Controller {
 			if ( 'wpxa_not_connected' === $result->get_error_code() ) {
 				$status = 401;
 			}
+			if ( 'wpxa_forbidden' === $result->get_error_code() ) {
+				$status = 403;
+			}
+			$data['status'] = $status;
+
 			return new \WP_Error(
 				$result->get_error_code(),
 				$result->get_error_message(),
-				array_merge( is_array( $data ) ? $data : array(), array( 'status' => $status ) )
+				$data
 			);
 		}
 

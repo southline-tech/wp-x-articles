@@ -66,6 +66,13 @@
 		return 'https://x.com/intent/post?text=' + encodeURIComponent( text || '' );
 	}
 
+	function isSafeXUrl( url ) {
+		return (
+			typeof url === 'string' &&
+			( url.indexOf( 'https://x.com/' ) === 0 || url.indexOf( 'https://twitter.com/' ) === 0 )
+		);
+	}
+
 	function panelEnabled( id ) {
 		for ( var i = 0; i < panelsCfg.length; i++ ) {
 			if ( panelsCfg[ i ].id === id ) {
@@ -222,7 +229,7 @@
 			status === 'published'
 				? el( 'p', { className: 'description' }, i18n.noSync || '' )
 				: null,
-			articleUrl
+			articleUrl && isSafeXUrl( articleUrl )
 				? el(
 						'p',
 						null,
@@ -462,7 +469,7 @@
 					? i18n.teaserPosted || 'Posted'
 					: i18n.teaserNotPosted || 'Not posted'
 			),
-			teaserUrl
+			teaserUrl && isSafeXUrl( teaserUrl )
 				? el(
 						'p',
 						null,

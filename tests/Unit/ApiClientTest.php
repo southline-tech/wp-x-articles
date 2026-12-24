@@ -194,7 +194,37 @@ final class ApiClientTest extends TestCase {
 		$this->assertSame( '30', $data['retry_after'] );
 	}
 
-	public function test_api_base_from_settings(): void {
+	public function test_api_base_from_settings_requires_opt_in(): void {
+		$transport = new RecordingTransport();
+		$transport->handler = static function () {
+			return array(
+				'status'  => 200,
+				'headers' => array(),
+				'body'    => '{"data":{"id":"1","username":"x"}}',
+			);
+		};
+
+		$crypto = new Crypto();
+		$this->options['wpxa_settings'] = array_merge(
+			Settings::defaults(),
+			array( 'api_base' => 'https://mock.x.test' )
+		);
+
+		$client = new Client( $transport, $this->connected_store(), null, new Settings( $crypto ) );
+		$client->me();
+		// Custom bases are ignored unless WPXA_ALLOW_CUSTOM_API_BASE is defined.
+		$this->assertSame( 'https://api.x.com/2/users/me', $transport->requests[0]['url'] );
+	}
+
+	public function test_api_base_custom_allowed_with_opt_in(): void {
+		add_filter(
+			'wpxa_allow_custom_api_base',
+			static function () {
+				return true;
+			}
+		);
+		$this->assertTrue( Settings::allow_custom_api_base() );
+
 		$transport = new RecordingTransport();
 		$transport->handler = static function () {
 			return array(
@@ -213,5 +243,33 @@ final class ApiClientTest extends TestCase {
 		$client = new Client( $transport, $this->connected_store(), null, new Settings( $crypto ) );
 		$client->me();
 		$this->assertSame( 'https://mock.x.test/2/users/me', $transport->requests[0]['url'] );
+	}
+
+	public function test_api_error_omits_raw_response_body(): void {
+		$transport = new RecordingTransport();
+		$transport->handler = static function () {
+			return array(
+				'status'  => 500,
+				'headers' => array(),
+				'body'    => wp_json_encode(
+					array(
+						'title'  => 'Internal Error',
+						'detail' => 'upstream blew up',
+						'secret' => 'do-not-leak',
+					)
+				),
+			);
+		};
+
+		$this->options['wpxa_settings'] = Settings::defaults();
+		$client = new Client( $transport, $this->connected_store(), null, new Settings( new Crypto() ) );
+		$result = $client->me();
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$data = $result->get_error_data();
+		$this->assertIsArray( $data );
+		$this->assertArrayNotHasKey( 'response', $data );
+		$this->assertSame( 500, $data['status'] );
+		$this->assertSame( 'upstream blew up', $data['detail'] );
 	}
 }

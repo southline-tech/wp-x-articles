@@ -228,7 +228,7 @@ final class Media_Uploader {
 		}
 
 		$boundary = '----wpxaBoundary' . wp_generate_password( 16, false, false );
-		$filename = basename( $path );
+		$filename = $this->sanitize_multipart_filename( basename( $path ) );
 
 		$body  = '';
 		$body .= '--' . $boundary . "\r\n";
@@ -438,9 +438,22 @@ final class Media_Uploader {
 			$editor->resize( 2048, null, false );
 		}
 
-		$dest = $path . '.wpxa-resized.jpg';
+		if ( ! function_exists( 'wp_tempnam' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$tmp = function_exists( 'wp_tempnam' ) ? wp_tempnam( 'wpxa-resized-' ) : false;
+		if ( ! is_string( $tmp ) || '' === $tmp ) {
+			return null;
+		}
+		// wp_tempnam creates an empty placeholder; use a sibling .jpg path for the editor.
+		$dest = $tmp . '.jpg';
+		wp_delete_file( $tmp );
+
 		$saved = $editor->save( $dest, 'image/jpeg' );
 		if ( is_wp_error( $saved ) || empty( $saved['path'] ) || ! is_readable( $saved['path'] ) ) {
+			if ( is_string( $dest ) && is_file( $dest ) ) {
+				wp_delete_file( $dest );
+			}
 			return null;
 		}
 
@@ -455,6 +468,23 @@ final class Media_Uploader {
 			'mime' => isset( $saved['mime-type'] ) ? (string) $saved['mime-type'] : 'image/jpeg',
 			'size' => (int) $new_size,
 		);
+	}
+
+	/**
+	 * Sanitize a multipart Content-Disposition filename.
+	 *
+	 * Strips quotes, CR/LF, and path components that could break headers.
+	 *
+	 * @param string $filename Raw basename.
+	 */
+	private function sanitize_multipart_filename( string $filename ): string {
+		$filename = str_replace( array( "\0", "\r", "\n", '"', "'", '\\', '/' ), '', $filename );
+		$filename = basename( $filename );
+		$filename = trim( $filename );
+		if ( '' === $filename ) {
+			return 'media.bin';
+		}
+		return $filename;
 	}
 
 	/**
@@ -481,7 +511,7 @@ final class Media_Uploader {
 		}
 
 		$settings = $this->settings->get();
-		$base     = (string) apply_filters( 'wpxa_api_base', $settings['api_base'] );
+		$base     = Settings::resolve_api_base( (string) $settings['api_base'] );
 		$url      = untrailingslashit( $base ) . $path;
 
 		$headers['Authorization'] = 'Bearer ' . $tokens['access_token'];
@@ -517,8 +547,8 @@ final class Media_Uploader {
 			'wpxa_api_error',
 			$detail,
 			array(
-				'status'   => $status,
-				'response' => $decoded,
+				'status' => $status,
+				'detail' => $detail,
 			)
 		);
 	}

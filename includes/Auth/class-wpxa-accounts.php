@@ -95,12 +95,21 @@ final class Accounts {
 
 		$requested = isset( $context['requested_account_id'] ) ? (string) $context['requested_account_id'] : '';
 		if ( '' !== $requested ) {
+			$matched = null;
 			foreach ( $accounts as $account ) {
 				if ( $account['id'] === $requested ) {
-					$default = $account;
+					$matched = $account;
 					break;
 				}
 			}
+			if ( null === $matched ) {
+				return new \WP_Error(
+					'wpxa_unknown_account',
+					__( 'Unknown X account.', 'wp-x-articles' ),
+					array( 'status' => 400 )
+				);
+			}
+			$default = $matched;
 		}
 
 		/**

@@ -220,6 +220,7 @@ final class Crosslink {
 		 * @param string   $html Cross-link markup.
 		 * @param \WP_Post $post Post.
 		 */
-		return (string) apply_filters( 'wpxa_crosslink_html', $html, $post );
+		$filtered = (string) apply_filters( 'wpxa_crosslink_html', $html, $post );
+		return wp_kses_post( $filtered );
 	}
 }

@@ -76,6 +76,29 @@ final class CrosslinkTest extends TestCase {
 		$this->assertSame( '<div class="custom">X</div>', $html );
 	}
 
+	public function test_crosslink_html_filter_is_kses_sanitized(): void {
+		Functions\when( 'wp_kses_post' )->alias(
+			static function ( $content ) {
+				return strip_tags( (string) $content, '<aside><a><div><p><span><strong><em>' );
+			}
+		);
+
+		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
+		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/123' );
+
+		add_filter(
+			'wpxa_crosslink_html',
+			static function () {
+				return '<div class="custom"><script>alert(1)</script>X</div>';
+			}
+		);
+
+		$html = $this->crosslink()->render( $post );
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( 'X', $html );
+	}
+
 	public function test_sanitizes_label_override(): void {
 		$post = $this->make_post();
 		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );

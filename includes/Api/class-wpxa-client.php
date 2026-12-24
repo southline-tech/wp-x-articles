@@ -150,7 +150,7 @@ final class Client {
 		}
 
 		$settings = $this->settings->get();
-		$base     = (string) apply_filters( 'wpxa_api_base', $settings['api_base'] );
+		$base     = Settings::resolve_api_base( (string) $settings['api_base'] );
 		$url      = untrailingslashit( $base ) . $path;
 
 		$headers = array(
@@ -236,7 +236,6 @@ final class Client {
 				'type'        => $type,
 				'detail'      => $detail,
 				'retry_after' => $retry_after,
-				'response'    => $decoded,
 			)
 		);
 	}
