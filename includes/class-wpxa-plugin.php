@@ -9,6 +9,11 @@ namespace WPXA;
 
 use WPXA\Admin\Settings;
 use WPXA\Auth\OAuth;
+use WPXA\Editor\Editor;
+use WPXA\Frontend\Crosslink;
+use WPXA\Publish\Meta;
+use WPXA\Publish\Publisher;
+use WPXA\Publish\Rest_Controller;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -64,9 +69,18 @@ final class Plugin {
 			dirname( WPXA_BASENAME ) . '/languages'
 		);
 
+		add_action( 'init', array( Meta::class, 'register' ) );
+
+		$publisher = new Publisher();
+		add_action( 'transition_post_status', array( $publisher, 'on_transition_post_status' ), 10, 3 );
+
+		( new Rest_Controller( $publisher ) )->register();
+		( new Crosslink() )->register();
+
 		if ( is_admin() ) {
 			( new Settings() )->register();
 			( new OAuth() )->register();
+			( new Editor() )->register();
 		}
 	}
 }

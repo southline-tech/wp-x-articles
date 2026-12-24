@@ -35,12 +35,44 @@ abstract class TestCase extends PHPUnitTestCase {
 	 */
 	protected array $transients = array();
 
+	/**
+	 * In-memory post meta: post_id => meta_key => value.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	protected array $post_meta = array();
+
+	/**
+	 * In-memory posts: id => WP_Post.
+	 *
+	 * @var array<int,\WP_Post>
+	 */
+	protected array $posts = array();
+
+	/**
+	 * Filter callbacks registered during a test.
+	 *
+	 * @var array<string,array<int,callable>>
+	 */
+	protected array $filters = array();
+
+	/**
+	 * Action callbacks registered during a test.
+	 *
+	 * @var array<string,array<int,callable>>
+	 */
+	protected array $actions = array();
+
 	protected function setUp(): void {
 		parent::setUp();
 		Monkey\setUp();
 
 		$this->options    = array();
 		$this->transients = array();
+		$this->post_meta  = array();
+		$this->posts      = array();
+		$this->filters    = array();
+		$this->actions    = array();
 
 		Functions\when( '__' )->returnArg( 1 );
 		Functions\when( 'esc_html__' )->returnArg( 1 );
@@ -55,9 +87,15 @@ abstract class TestCase extends PHPUnitTestCase {
 		);
 		Functions\when( 'sanitize_text_field' )->alias(
 			static function ( $value ) {
-				return is_string( $value ) ? trim( $value ) : $value;
+				if ( ! is_string( $value ) ) {
+					return $value;
+				}
+				$value = wp_check_invalid_utf8( $value );
+				$value = preg_replace( '/[\r\n\t]+/', ' ', $value ) ?? $value;
+				return trim( strip_tags( $value ) );
 			}
 		);
+		Functions\when( 'wp_check_invalid_utf8' )->returnArg( 1 );
 		Functions\when( 'sanitize_key' )->alias(
 			static function ( $key ) {
 				return strtolower( preg_replace( '/[^a-z0-9_\-]/', '', (string) $key ) );
@@ -85,14 +123,47 @@ abstract class TestCase extends PHPUnitTestCase {
 				return 'http://example.test/wp-admin/' . ltrim( (string) $path, '/' );
 			}
 		);
+		$filters = &$this->filters;
+		$actions = &$this->actions;
+
 		Functions\when( 'apply_filters' )->alias(
-			static function ( $hook, $value ) {
+			static function ( $hook, $value, ...$args ) use ( &$filters ) {
+				if ( empty( $filters[ $hook ] ) ) {
+					return $value;
+				}
+				foreach ( $filters[ $hook ] as $callback ) {
+					$value = $callback( $value, ...$args );
+				}
 				return $value;
+			}
+		);
+		Functions\when( 'add_filter' )->alias(
+			static function ( $hook, $callback, $priority = 10, $accepted = 1 ) use ( &$filters ) {
+				$filters[ $hook ][] = $callback;
+				return true;
+			}
+		);
+		Functions\when( 'do_action' )->alias(
+			static function ( $hook, ...$args ) use ( &$actions ) {
+				if ( empty( $actions[ $hook ] ) ) {
+					return;
+				}
+				foreach ( $actions[ $hook ] as $callback ) {
+					$callback( ...$args );
+				}
+			}
+		);
+		Functions\when( 'add_action' )->alias(
+			static function ( $hook, $callback, $priority = 10, $accepted = 1 ) use ( &$actions ) {
+				$actions[ $hook ][] = $callback;
+				return true;
 			}
 		);
 
 		$options    = &$this->options;
 		$transients = &$this->transients;
+		$post_meta  = &$this->post_meta;
+		$posts      = &$this->posts;
 
 		Functions\when( 'get_option' )->alias(
 			static function ( $key, $default = false ) use ( &$options ) {
@@ -129,6 +200,77 @@ abstract class TestCase extends PHPUnitTestCase {
 			}
 		);
 		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post', 'page' => 'page', 'kh_short_story' => 'kh_short_story' ) );
+
+		Functions\when( 'get_post_meta' )->alias(
+			static function ( $post_id, $key = '', $single = false ) use ( &$post_meta ) {
+				$post_id = (int) $post_id;
+				if ( '' === $key ) {
+					return $post_meta[ $post_id ] ?? array();
+				}
+				if ( ! isset( $post_meta[ $post_id ][ $key ] ) ) {
+					return $single ? '' : array();
+				}
+				$value = $post_meta[ $post_id ][ $key ];
+				return $single ? $value : array( $value );
+			}
+		);
+		Functions\when( 'update_post_meta' )->alias(
+			static function ( $post_id, $key, $value, $prev = '' ) use ( &$post_meta ) {
+				$post_meta[ (int) $post_id ][ (string) $key ] = $value;
+				return true;
+			}
+		);
+		Functions\when( 'delete_post_meta' )->alias(
+			static function ( $post_id, $key, $value = '' ) use ( &$post_meta ) {
+				unset( $post_meta[ (int) $post_id ][ (string) $key ] );
+				return true;
+			}
+		);
+		Functions\when( 'get_post' )->alias(
+			static function ( $post = null, $output = null, $filter = 'raw' ) use ( &$posts ) {
+				if ( $post instanceof \WP_Post ) {
+					return $post;
+				}
+				$id = (int) $post;
+				return $posts[ $id ] ?? null;
+			}
+		);
+		Functions\when( 'wp_strip_all_tags' )->alias(
+			static function ( $text ) {
+				return trim( html_entity_decode( strip_tags( (string) $text ), ENT_QUOTES, 'UTF-8' ) );
+			}
+		);
+		Functions\when( 'absint' )->alias(
+			static function ( $value ) {
+				return abs( (int) $value );
+			}
+		);
+	}
+
+	/**
+	 * Store a post fixture.
+	 *
+	 * @param array<string,mixed> $data Post fields.
+	 */
+	protected function make_post( array $data = array() ): \WP_Post {
+		$id = (int) ( $data['ID'] ?? ( count( $this->posts ) + 1 ) );
+		$post = new \WP_Post(
+			array_merge(
+				array(
+					'ID'           => $id,
+					'post_title'   => 'Test Post',
+					'post_content' => 'Hello world',
+					'post_excerpt' => '',
+					'post_status'  => 'publish',
+					'post_type'    => 'post',
+					'post_parent'  => 0,
+				),
+				$data,
+				array( 'ID' => $id )
+			)
+		);
+		$this->posts[ $id ] = $post;
+		return $post;
 	}
 
 	protected function tearDown(): void {

@@ -203,20 +203,11 @@ final class Settings {
 			$out['default_mode'] = in_array( $mode, self::MODES, true ) ? $mode : 'manual';
 		}
 
-		$out['canonical_footer'] = ! empty( $input['canonical_footer'] );
-
-		if ( isset( $input['crosslink_enabled'] ) || array_key_exists( 'canonical_footer', $input ) ) {
-			// Only update cross-link flags when present in a full form submit that includes them.
-			if ( array_key_exists( 'crosslink_enabled', $input ) ) {
-				$out['crosslink_enabled'] = ! empty( $input['crosslink_enabled'] );
-			}
-			if ( array_key_exists( 'crosslink_auto_append', $input ) ) {
-				$out['crosslink_auto_append'] = ! empty( $input['crosslink_auto_append'] );
-			}
-			if ( array_key_exists( 'kh_publish_toc_parents', $input ) ) {
-				$out['kh_publish_toc_parents'] = ! empty( $input['kh_publish_toc_parents'] );
-			}
-		}
+		// Unchecked checkboxes are omitted from POST; treat missing as false on save.
+		$out['canonical_footer']        = ! empty( $input['canonical_footer'] );
+		$out['crosslink_enabled']       = ! empty( $input['crosslink_enabled'] );
+		$out['crosslink_auto_append']   = ! empty( $input['crosslink_auto_append'] );
+		$out['kh_publish_toc_parents']  = ! empty( $input['kh_publish_toc_parents'] );
 
 		if ( isset( $input['api_base'] ) ) {
 			$base = untrailingslashit( esc_url_raw( (string) $input['api_base'] ) );
@@ -366,6 +357,43 @@ final class Settings {
 									<?php checked( $settings['canonical_footer'] ); ?>
 								/>
 								<?php echo esc_html__( 'Append “Originally published at …” with a link to the WordPress permalink', 'wp-x-articles' ); ?>
+							</label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Cross-link', 'wp-x-articles' ); ?></th>
+						<td>
+							<label class="wpxa-checkbox">
+								<input
+									type="checkbox"
+									name="<?php echo esc_attr( self::OPTION ); ?>[crosslink_enabled]"
+									value="1"
+									<?php checked( $settings['crosslink_enabled'] ); ?>
+								/>
+								<?php echo esc_html__( 'Enable “Read & Discuss on X” shortcode, block, and link output', 'wp-x-articles' ); ?>
+							</label>
+							<label class="wpxa-checkbox">
+								<input
+									type="checkbox"
+									name="<?php echo esc_attr( self::OPTION ); ?>[crosslink_auto_append]"
+									value="1"
+									<?php checked( $settings['crosslink_auto_append'] ); ?>
+								/>
+								<?php echo esc_html__( 'Automatically append the cross-link to the content (off by default)', 'wp-x-articles' ); ?>
+							</label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'KH Author Suite', 'wp-x-articles' ); ?></th>
+						<td>
+							<label>
+								<input
+									type="checkbox"
+									name="<?php echo esc_attr( self::OPTION ); ?>[kh_publish_toc_parents]"
+									value="1"
+									<?php checked( $settings['kh_publish_toc_parents'] ); ?>
+								/>
+								<?php echo esc_html__( 'Allow publishing TOC parent short stories (skipped by default)', 'wp-x-articles' ); ?>
 							</label>
 						</td>
 					</tr>
