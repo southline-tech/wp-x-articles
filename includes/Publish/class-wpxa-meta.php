@@ -159,15 +159,34 @@ final class Meta {
 	}
 
 	/**
+	 * Build the compose/edit URL for an unpublished X Article draft.
+	 *
+	 * Unpublished drafts do not resolve at /i/article/{id}; editors must open
+	 * https://x.com/compose/articles/edit/{article_id} instead.
+	 *
+	 * @param string $article_id Article id.
+	 */
+	public static function draft_url( string $article_id ): string {
+		return self::article_url( $article_id, '', '', true );
+	}
+
+	/**
 	 * Build article URL for an id.
 	 *
 	 * @param string $article_id Article id.
 	 * @param string $seed_post  Optional seed post id.
 	 * @param string $username   Optional @username without @.
+	 * @param bool   $is_draft   When true, return the compose/edit URL for unpublished drafts.
 	 */
-	public static function article_url( string $article_id, string $seed_post = '', string $username = '' ): string {
+	public static function article_url( string $article_id, string $seed_post = '', string $username = '', bool $is_draft = false ): string {
 		if ( '' !== $article_id && preg_match( '/^[0-9]{1,19}$/', $article_id ) ) {
+			if ( $is_draft ) {
+				return 'https://x.com/compose/articles/edit/' . $article_id;
+			}
 			return 'https://x.com/i/article/' . $article_id;
+		}
+		if ( $is_draft ) {
+			return '';
 		}
 		if ( '' !== $seed_post && '' !== $username ) {
 			return 'https://x.com/' . rawurlencode( ltrim( $username, '@' ) ) . '/status/' . rawurlencode( $seed_post );

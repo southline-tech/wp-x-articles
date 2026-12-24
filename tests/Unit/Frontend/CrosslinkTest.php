@@ -30,11 +30,12 @@ final class CrosslinkTest extends TestCase {
 		return new Crosslink( new Settings( new Crypto() ) );
 	}
 
-	public function test_renders_only_when_url_exists(): void {
+	public function test_renders_only_when_published_url_exists(): void {
 		$post = $this->make_post();
 		$html = $this->crosslink()->render( $post );
 		$this->assertSame( '', $html );
 
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
 		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/123' );
 		$html = $this->crosslink()->render( $post );
 		$this->assertStringContainsString( 'https://x.com/i/article/123', $html );
@@ -42,8 +43,18 @@ final class CrosslinkTest extends TestCase {
 		$this->assertStringContainsString( 'wpxa-crosslink', $html );
 	}
 
+	public function test_draft_status_does_not_render_public_crosslink(): void {
+		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_DRAFT_CREATED );
+		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/compose/articles/edit/123' );
+
+		$html = $this->crosslink()->render( $post );
+		$this->assertSame( '', $html );
+	}
+
 	public function test_disabled_setting_returns_empty(): void {
 		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
 		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/123' );
 		$html = $this->crosslink( array( 'crosslink_enabled' => false ) )->render( $post );
 		$this->assertSame( '', $html );
@@ -51,6 +62,7 @@ final class CrosslinkTest extends TestCase {
 
 	public function test_crosslink_html_filter(): void {
 		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
 		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/123' );
 
 		add_filter(
@@ -66,6 +78,7 @@ final class CrosslinkTest extends TestCase {
 
 	public function test_sanitizes_label_override(): void {
 		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
 		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/123' );
 		$html = $this->crosslink()->render( $post, '<script>bad</script>Safe' );
 		// sanitize_text_field runs before escaping; script tags must not remain.
@@ -75,6 +88,7 @@ final class CrosslinkTest extends TestCase {
 
 	public function test_auto_append_respects_flags(): void {
 		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
 		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/99' );
 
 		Functions\when( 'is_singular' )->justReturn( true );
@@ -109,6 +123,7 @@ final class CrosslinkTest extends TestCase {
 
 	public function test_shortcode_uses_current_post(): void {
 		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
 		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/7' );
 		Functions\when( 'get_post' )->justReturn( $post );
 		Functions\when( 'shortcode_atts' )->alias(

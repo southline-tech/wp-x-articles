@@ -439,7 +439,8 @@ final class Publisher {
 			Meta::set( $post_id, Meta::ARTICLE_ID, $article_id );
 			Meta::set( $post_id, Meta::STATUS, Meta::STATUS_DRAFT_CREATED );
 			Meta::set( $post_id, Meta::LAST_ERROR, '' );
-			Meta::set( $post_id, Meta::ARTICLE_URL, Meta::article_url( $article_id ) );
+			// Drafts must use compose/edit; /i/article/{id} only resolves once published.
+			Meta::set( $post_id, Meta::ARTICLE_URL, Meta::draft_url( $article_id ) );
 
 			if ( 'draft' === $mode ) {
 				$result = array(
