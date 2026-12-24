@@ -1,0 +1,419 @@
+<?php
+/**
+ * Settings page and option sanitization.
+ *
+ * @package WPXA
+ */
+
+namespace WPXA\Admin;
+
+use WPXA\Auth\Crypto;
+use WPXA\Auth\OAuth;
+use WPXA\Auth\Token_Store;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Registers Settings → WP X Articles.
+ */
+final class Settings {
+
+	public const OPTION = 'wpxa_settings';
+	public const PAGE   = 'wpxa-settings';
+
+	public const MODES = array( 'publish', 'draft', 'manual' );
+
+	/**
+	 * Crypto for client_secret.
+	 *
+	 * @var Crypto
+	 */
+	private Crypto $crypto;
+
+	/**
+	 * @param Crypto|null $crypto Optional crypto.
+	 */
+	public function __construct( ?Crypto $crypto = null ) {
+		$this->crypto = $crypto ?? new Crypto();
+	}
+
+	/**
+	 * Default settings array.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function defaults(): array {
+		return array(
+			'client_id'             => '',
+			'client_secret'         => '',
+			'post_types'            => array( 'post' ),
+			'default_mode'          => 'manual',
+			'canonical_footer'      => false,
+			'crosslink_enabled'     => false,
+			'crosslink_auto_append' => false,
+			'kh_publish_toc_parents'=> false,
+			'api_base'              => 'https://api.x.com',
+		);
+	}
+
+	/**
+	 * Register hooks.
+	 */
+	public function register(): void {
+		add_action( 'admin_menu', array( $this, 'add_menu' ) );
+		add_action( 'admin_init', array( $this, 'register_setting' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+	}
+
+	/**
+	 * Add settings submenu.
+	 */
+	public function add_menu(): void {
+		add_options_page(
+			__( 'WP X Articles', 'wp-x-articles' ),
+			__( 'WP X Articles', 'wp-x-articles' ),
+			'manage_options',
+			self::PAGE,
+			array( $this, 'render_page' )
+		);
+	}
+
+	/**
+	 * Register the option with sanitize callback.
+	 */
+	public function register_setting(): void {
+		register_setting(
+			'wpxa_settings_group',
+			self::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize' ),
+				'default'           => self::defaults(),
+			)
+		);
+	}
+
+	/**
+	 * Enqueue admin CSS on the settings page.
+	 *
+	 * @param string $hook Current admin hook.
+	 */
+	public function enqueue_assets( string $hook ): void {
+		if ( 'settings_page_' . self::PAGE !== $hook ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'wpxa-admin',
+			WPXA_URL . 'assets/css/admin.css',
+			array(),
+			WPXA_VERSION
+		);
+	}
+
+	/**
+	 * Read merged settings (decrypting client_secret).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get(): array {
+		$stored = get_option( self::OPTION, array() );
+		if ( ! is_array( $stored ) ) {
+			$stored = array();
+		}
+
+		$settings = array_merge( self::defaults(), $stored );
+		$encrypted = (string) ( $settings['client_secret'] ?? '' );
+		$settings['client_secret'] = $this->crypto->decrypt( $encrypted );
+
+		$settings['post_types'] = array_values(
+			array_filter(
+				array_map( 'sanitize_key', (array) $settings['post_types'] )
+			)
+		);
+		if ( empty( $settings['post_types'] ) ) {
+			$settings['post_types'] = array( 'post' );
+		}
+
+		if ( ! in_array( (string) $settings['default_mode'], self::MODES, true ) ) {
+			$settings['default_mode'] = 'manual';
+		}
+
+		$settings['canonical_footer']       = (bool) $settings['canonical_footer'];
+		$settings['crosslink_enabled']      = (bool) $settings['crosslink_enabled'];
+		$settings['crosslink_auto_append']  = (bool) $settings['crosslink_auto_append'];
+		$settings['kh_publish_toc_parents'] = (bool) $settings['kh_publish_toc_parents'];
+		$settings['api_base']               = untrailingslashit(
+			esc_url_raw( (string) $settings['api_base'] ) ?: 'https://api.x.com'
+		);
+
+		return $settings;
+	}
+
+	/**
+	 * Sanitize settings on save.
+	 *
+	 * @param mixed $input Raw input.
+	 * @return array<string,mixed>
+	 */
+	public function sanitize( $input ): array {
+		$current = get_option( self::OPTION, array() );
+		if ( ! is_array( $current ) ) {
+			$current = array();
+		}
+		$current = array_merge( self::defaults(), $current );
+
+		if ( ! is_array( $input ) ) {
+			$input = array();
+		}
+
+		$out = $current;
+
+		if ( isset( $input['client_id'] ) ) {
+			$out['client_id'] = sanitize_text_field( (string) $input['client_id'] );
+		}
+
+		if ( array_key_exists( 'client_secret', $input ) ) {
+			$secret = (string) $input['client_secret'];
+			// Blank submit keeps the existing encrypted value.
+			if ( '' !== $secret && '********' !== $secret ) {
+				$out['client_secret'] = $this->crypto->encrypt( sanitize_text_field( $secret ) );
+			}
+		}
+
+		if ( isset( $input['post_types'] ) && is_array( $input['post_types'] ) ) {
+			$allowed = $this->public_post_type_slugs();
+			$picked  = array();
+			foreach ( $input['post_types'] as $slug ) {
+				$slug = sanitize_key( (string) $slug );
+				if ( in_array( $slug, $allowed, true ) ) {
+					$picked[] = $slug;
+				}
+			}
+			$out['post_types'] = array_values( array_unique( $picked ) );
+			if ( empty( $out['post_types'] ) ) {
+				$out['post_types'] = array( 'post' );
+			}
+		}
+
+		if ( isset( $input['default_mode'] ) ) {
+			$mode = sanitize_key( (string) $input['default_mode'] );
+			$out['default_mode'] = in_array( $mode, self::MODES, true ) ? $mode : 'manual';
+		}
+
+		$out['canonical_footer'] = ! empty( $input['canonical_footer'] );
+
+		if ( isset( $input['crosslink_enabled'] ) || array_key_exists( 'canonical_footer', $input ) ) {
+			// Only update cross-link flags when present in a full form submit that includes them.
+			if ( array_key_exists( 'crosslink_enabled', $input ) ) {
+				$out['crosslink_enabled'] = ! empty( $input['crosslink_enabled'] );
+			}
+			if ( array_key_exists( 'crosslink_auto_append', $input ) ) {
+				$out['crosslink_auto_append'] = ! empty( $input['crosslink_auto_append'] );
+			}
+			if ( array_key_exists( 'kh_publish_toc_parents', $input ) ) {
+				$out['kh_publish_toc_parents'] = ! empty( $input['kh_publish_toc_parents'] );
+			}
+		}
+
+		if ( isset( $input['api_base'] ) ) {
+			$base = untrailingslashit( esc_url_raw( (string) $input['api_base'] ) );
+			$out['api_base'] = '' !== $base ? $base : 'https://api.x.com';
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Public post type slugs available for publishing.
+	 *
+	 * @return string[]
+	 */
+	public function public_post_type_slugs(): array {
+		$types = get_post_types(
+			array(
+				'public' => true,
+			),
+			'names'
+		);
+
+		$slugs = array_values( array_map( 'strval', $types ) );
+		sort( $slugs );
+		return $slugs;
+	}
+
+	/**
+	 * Render the settings page.
+	 */
+	public function render_page(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'wp-x-articles' ) );
+		}
+
+		$settings = $this->get();
+		$tokens   = ( new Token_Store( $this->crypto ) )->get();
+		$connected = '' !== $tokens['access_token'];
+		$has_secret = '' !== $settings['client_secret'];
+		$redirect   = OAuth::redirect_uri();
+		?>
+		<div class="wrap wpxa-settings">
+			<h1><?php echo esc_html__( 'WP X Articles', 'wp-x-articles' ); ?></h1>
+			<p class="description">
+				<?php echo esc_html__( 'Connect your X Developer App to publish WordPress content as native X Articles. This plugin sends post titles, content, and media to the X API (api.x.com), a third-party service.', 'wp-x-articles' ); ?>
+			</p>
+
+			<form method="post" action="options.php" class="wpxa-settings-form">
+				<?php settings_fields( 'wpxa_settings_group' ); ?>
+
+				<h2><?php echo esc_html__( 'X Developer App', 'wp-x-articles' ); ?></h2>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row">
+							<label for="wpxa_client_id"><?php echo esc_html__( 'Client ID', 'wp-x-articles' ); ?></label>
+						</th>
+						<td>
+							<input
+								type="text"
+								class="regular-text"
+								id="wpxa_client_id"
+								name="<?php echo esc_attr( self::OPTION ); ?>[client_id]"
+								value="<?php echo esc_attr( $settings['client_id'] ); ?>"
+								autocomplete="off"
+							/>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row">
+							<label for="wpxa_client_secret"><?php echo esc_html__( 'Client Secret', 'wp-x-articles' ); ?></label>
+						</th>
+						<td>
+							<input
+								type="password"
+								class="regular-text"
+								id="wpxa_client_secret"
+								name="<?php echo esc_attr( self::OPTION ); ?>[client_secret]"
+								value="<?php echo $has_secret ? '********' : ''; ?>"
+								autocomplete="new-password"
+								placeholder="<?php echo $has_secret ? esc_attr__( 'Saved — leave blank to keep', 'wp-x-articles' ) : ''; ?>"
+							/>
+							<p class="description">
+								<?php echo esc_html__( 'Stored encrypted. Leave blank when saving to keep the existing secret.', 'wp-x-articles' ); ?>
+							</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Redirect URI', 'wp-x-articles' ); ?></th>
+						<td>
+							<code class="wpxa-redirect-uri"><?php echo esc_html( $redirect ); ?></code>
+							<p class="description">
+								<?php echo esc_html__( 'Register this exact URI in the X Developer Console.', 'wp-x-articles' ); ?>
+							</p>
+						</td>
+					</tr>
+				</table>
+
+				<h2><?php echo esc_html__( 'Publishing', 'wp-x-articles' ); ?></h2>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Post types', 'wp-x-articles' ); ?></th>
+						<td>
+							<fieldset>
+								<?php foreach ( $this->public_post_type_slugs() as $slug ) : ?>
+									<label class="wpxa-checkbox">
+										<input
+											type="checkbox"
+											name="<?php echo esc_attr( self::OPTION ); ?>[post_types][]"
+											value="<?php echo esc_attr( $slug ); ?>"
+											<?php checked( in_array( $slug, $settings['post_types'], true ) ); ?>
+										/>
+										<?php echo esc_html( $slug ); ?>
+									</label>
+								<?php endforeach; ?>
+							</fieldset>
+							<p class="description">
+								<?php echo esc_html__( 'Enable public post types to publish as X Articles. Includes kh_short_story when KH Author Suite is active.', 'wp-x-articles' ); ?>
+							</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row">
+							<label for="wpxa_default_mode"><?php echo esc_html__( 'Default mode', 'wp-x-articles' ); ?></label>
+						</th>
+						<td>
+							<select id="wpxa_default_mode" name="<?php echo esc_attr( self::OPTION ); ?>[default_mode]">
+								<option value="manual" <?php selected( $settings['default_mode'], 'manual' ); ?>>
+									<?php echo esc_html__( 'Manual', 'wp-x-articles' ); ?>
+								</option>
+								<option value="draft" <?php selected( $settings['default_mode'], 'draft' ); ?>>
+									<?php echo esc_html__( 'Create X draft', 'wp-x-articles' ); ?>
+								</option>
+								<option value="publish" <?php selected( $settings['default_mode'], 'publish' ); ?>>
+									<?php echo esc_html__( 'Publish to X', 'wp-x-articles' ); ?>
+								</option>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Canonical footer', 'wp-x-articles' ); ?></th>
+						<td>
+							<label>
+								<input
+									type="checkbox"
+									name="<?php echo esc_attr( self::OPTION ); ?>[canonical_footer]"
+									value="1"
+									<?php checked( $settings['canonical_footer'] ); ?>
+								/>
+								<?php echo esc_html__( 'Append “Originally published at …” with a link to the WordPress permalink', 'wp-x-articles' ); ?>
+							</label>
+						</td>
+					</tr>
+				</table>
+
+				<?php submit_button( __( 'Save settings', 'wp-x-articles' ) ); ?>
+			</form>
+
+			<hr />
+
+			<h2><?php echo esc_html__( 'Connection', 'wp-x-articles' ); ?></h2>
+			<div class="wpxa-connection">
+				<p>
+					<?php if ( $connected ) : ?>
+						<span class="wpxa-status wpxa-status--ok">
+							<?php
+							echo esc_html(
+								'' !== $tokens['username']
+									? sprintf(
+										/* translators: %s: X username */
+										__( 'Connected as @%s', 'wp-x-articles' ),
+										$tokens['username']
+									)
+									: __( 'Connected', 'wp-x-articles' )
+							);
+							?>
+						</span>
+					<?php else : ?>
+						<span class="wpxa-status wpxa-status--off"><?php echo esc_html__( 'Not connected', 'wp-x-articles' ); ?></span>
+					<?php endif; ?>
+				</p>
+
+				<p class="wpxa-actions">
+					<?php if ( ! $connected ) : ?>
+						<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_CONNECT ), OAuth::ACTION_CONNECT ) ); ?>">
+							<?php echo esc_html__( 'Connect to X', 'wp-x-articles' ); ?>
+						</a>
+					<?php else : ?>
+						<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_TEST ), OAuth::ACTION_TEST ) ); ?>">
+							<?php echo esc_html__( 'Test connection', 'wp-x-articles' ); ?>
+						</a>
+						<a class="button button-secondary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_DISCONNECT ), OAuth::ACTION_DISCONNECT ) ); ?>">
+							<?php echo esc_html__( 'Disconnect', 'wp-x-articles' ); ?>
+						</a>
+					<?php endif; ?>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
+}

@@ -1,0 +1,32 @@
+{
+  "name": "southline-tech/wp-x-articles",
+  "description": "WordPress plugin that publishes posts as native X Articles via the X API v2.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.0"
+  },
+  "require-dev": {
+    "brain/monkey": "^2.6",
+    "doctrine/instantiator": "^1.5",
+    "mockery/mockery": "^1.6",
+    "phpunit/phpunit": "^9.6",
+    "yoast/phpunit-polyfills": "^2.0"
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "WPXA\\Tests\\": "tests/"
+    }
+  },
+
+  "scripts": {
+    "test": "phpunit --configuration phpunit.xml.dist",
+    "lint:php": "find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l"
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  }
+}
