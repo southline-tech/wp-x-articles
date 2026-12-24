@@ -116,6 +116,29 @@ final class Crypto {
 	}
 
 	/**
+	 * Whether a value looks like valid ciphertext produced by encrypt().
+	 *
+	 * Checks for an s1: or o1: prefix and verifies decrypt() succeeds
+	 * with a non-empty plaintext under the current site key.
+	 *
+	 * @param string $value Candidate ciphertext or plaintext.
+	 */
+	public function is_encrypted( string $value ): bool {
+		if ( '' === $value ) {
+			return false;
+		}
+
+		$has_prefix = ( 0 === strpos( $value, self::PREFIX_SODIUM ) )
+			|| ( 0 === strpos( $value, self::PREFIX_OPENSSL ) );
+
+		if ( ! $has_prefix ) {
+			return false;
+		}
+
+		return '' !== $this->decrypt( $value );
+	}
+
+	/**
 	 * Derive a 32-byte key from WP salts and a site-specific key.
 	 */
 	private function derived_key(): string {

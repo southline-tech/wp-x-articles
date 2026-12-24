@@ -45,4 +45,28 @@ final class CryptoTest extends TestCase {
 		$this->assertArrayHasKey( 'wpxa_crypto_key', $this->options );
 		$this->assertNotSame( '', $this->options['wpxa_crypto_key'] );
 	}
+
+	public function test_is_encrypted_plaintext_is_false(): void {
+		$crypto = new Crypto();
+		$this->assertFalse( $crypto->is_encrypted( 'plain-client-secret' ) );
+		$this->assertFalse( $crypto->is_encrypted( '' ) );
+	}
+
+	public function test_is_encrypted_valid_ciphertext_is_true(): void {
+		$crypto    = new Crypto();
+		$encrypted = $crypto->encrypt( 'plain-client-secret' );
+		$this->assertNotSame( '', $encrypted );
+		$this->assertTrue( $crypto->is_encrypted( $encrypted ) );
+	}
+
+	public function test_is_encrypted_tampered_or_invalid_prefix_is_false(): void {
+		$crypto    = new Crypto();
+		$encrypted = $crypto->encrypt( 'token' );
+		$tampered  = substr( $encrypted, 0, -2 ) . 'xx';
+
+		$this->assertFalse( $crypto->is_encrypted( $tampered ) );
+		$this->assertFalse( $crypto->is_encrypted( 's1:not-valid-base64!!!' ) );
+		$this->assertFalse( $crypto->is_encrypted( 'o1:not-valid-base64!!!' ) );
+		$this->assertFalse( $crypto->is_encrypted( 'x1:looks-prefixed-but-wrong' ) );
+	}
 }
