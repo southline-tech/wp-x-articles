@@ -1,0 +1,67 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "preferredVersions": {
+    "php": "8.2",
+    "wp": "latest"
+  },
+  "features": {
+    "networking": false
+  },
+  "landingPage": "/wp-admin/options-general.php?page=wpxa-settings",
+  "login": true,
+  "steps": [
+    {
+      "step": "setSiteOptions",
+      "options": {
+        "blogname": "WP X Articles + KH E2E",
+        "permalink_structure": ""
+      }
+    },
+    {
+      "step": "installTheme",
+      "themeData": {
+        "resource": "wordpress.org/themes",
+        "slug": "blocksy"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "wordpress.org/plugins",
+        "slug": "classic-editor"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "url",
+        "url": "https://github.com/radiancelux/kh-author-suite/releases/download/v1.1.0/kh-author-suite.zip"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "wp-x-articles/wp-x-articles.php"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; $src='/wordpress/wp-content/plugins/wp-x-articles/playground/mu-plugins/wpxa-mock-x-api.php'; $dir='/wordpress/wp-content/mu-plugins'; if(!is_dir($dir)){mkdir($dir,0755,true);} if(is_readable($src)){copy($src,$dir.'/wpxa-mock-x-api.php');} update_option('classic-editor-replace','no-replace'); update_option('classic-editor-allow-users','allow'); ?>"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/plugins/wp-x-articles/playground/seed.php'; ?>"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; update_option( 'permalink_structure', '' ); global $wp_rewrite; if ( $wp_rewrite instanceof WP_Rewrite ) { $wp_rewrite->set_permalink_structure( '' ); $wp_rewrite->init(); } delete_option( 'rewrite_rules' ); flush_rewrite_rules( true ); if ( function_exists( 'update_option' ) ) { $kh = get_option( 'kh_author_suite_settings', array() ); if ( ! is_array( $kh ) ) { $kh = array(); } $kh['enable_short_stories'] = true; $kh['enable_dark_blocksy'] = true; update_option( 'kh_author_suite_settings', $kh ); } ?>"
+    }
+  ]
+}

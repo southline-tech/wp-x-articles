@@ -1,24 +1,45 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL =
+	process.env.PLAYGROUND_URL ||
+	process.env.WPXA_E2E_BASE_URL ||
+	'http://127.0.0.1:9400';
+
 /**
- * Skeleton Playwright config. Full E2E coverage lands in Issue #4.
- * Point baseURL at a running Playground (`npm run wp:start`).
+ * Playwright config for WordPress Playground + mocked X API E2E.
+ * webServer boots `@wp-playground/cli` with the KH blueprint by default.
  */
-export default defineConfig({
+export default defineConfig( {
+	globalSetup: './e2e/global-setup.ts',
 	testDir: './e2e',
 	fullyParallel: false,
-	forbidOnly: !!process.env.CI,
+	forbidOnly: !! process.env.CI,
 	retries: process.env.CI ? 1 : 0,
 	workers: 1,
-	reporter: 'list',
+	reporter: [
+		[ 'list' ],
+		[ 'html', { open: 'never', outputFolder: 'playwright-report' } ],
+	],
+	outputDir: 'test-results',
+	timeout: 180_000,
+	expect: { timeout: 20_000 },
 	use: {
-		baseURL: process.env.WPXA_E2E_BASE_URL || 'http://127.0.0.1:9400',
+		baseURL,
 		trace: 'on-first-retry',
+		screenshot: 'only-on-failure',
 	},
 	projects: [
 		{
 			name: 'chromium',
-			use: { ...devices['Desktop Chrome'] },
+			use: { ...devices[ 'Desktop Chrome' ], viewport: { width: 1400, height: 900 } },
 		},
 	],
-});
+	webServer: {
+		command: 'node playground/wp-server.mjs',
+		url: baseURL,
+		reuseExistingServer: ! process.env.CI,
+		timeout: 300_000,
+		stdout: 'pipe',
+		stderr: 'pipe',
+	},
+} );
