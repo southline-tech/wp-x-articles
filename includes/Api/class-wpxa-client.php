@@ -100,6 +100,16 @@ final class Client {
 	}
 
 	/**
+	 * Create a tweet / X post (teaser).
+	 *
+	 * @param array<string,mixed> $payload TweetCreateRequest (text, optional media).
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function create_tweet( array $payload ) {
+		return $this->authorized_json( 'POST', '/2/tweets', $payload, 201 );
+	}
+
+	/**
 	 * Upload a local media file (cover / inline image).
 	 *
 	 * @param string $file_path      Absolute filesystem path.
@@ -200,6 +210,20 @@ final class Client {
 
 		if ( isset( $decoded['type'] ) && is_string( $decoded['type'] ) ) {
 			$type = $decoded['type'];
+		}
+
+		// Prefer clear, actionable copy for common billing / rate-limit failures.
+		if ( 402 === $status ) {
+			$detail = __( 'X API credits are required or depleted. Add credits in the X Developer Console, then try again.', 'wp-x-articles' );
+		} elseif ( 429 === $status ) {
+			$retry_hint = isset( $headers['retry-after'] ) ? (string) $headers['retry-after'] : '';
+			$detail     = '' !== $retry_hint
+				? sprintf(
+					/* translators: %s: Retry-After seconds */
+					__( 'X API rate limit reached. Wait %s seconds, then try again.', 'wp-x-articles' ),
+					$retry_hint
+				)
+				: __( 'X API rate limit reached. Wait a moment, then try again.', 'wp-x-articles' );
 		}
 
 		$retry_after = isset( $headers['retry-after'] ) ? (string) $headers['retry-after'] : '';

@@ -242,6 +242,56 @@ final class Settings {
 	}
 
 	/**
+	 * Settings page tabs (filterable for Pro).
+	 *
+	 * @return array<string,array{id:string,label:string,enabled:bool}>
+	 */
+	public function settings_tabs(): array {
+		$tabs = array(
+			'connection' => array(
+				'id'      => 'connection',
+				'label'   => __( 'Connection', 'wp-x-articles' ),
+				'enabled' => true,
+			),
+			'publishing' => array(
+				'id'      => 'publishing',
+				'label'   => __( 'Publishing', 'wp-x-articles' ),
+				'enabled' => true,
+			),
+		);
+
+		/**
+		 * Filter settings page tabs.
+		 *
+		 * Pro add-ons may append tabs. The free plugin contains no Pro/locked settings UI.
+		 *
+		 * @param array<string,array{id:string,label:string,enabled:bool}> $tabs Tabs keyed by id.
+		 */
+		$filtered = apply_filters( 'wpxa_settings_tabs', $tabs );
+		if ( ! is_array( $filtered ) ) {
+			return $tabs;
+		}
+
+		$out = array();
+		foreach ( $filtered as $key => $tab ) {
+			if ( ! is_array( $tab ) ) {
+				continue;
+			}
+			$id = isset( $tab['id'] ) ? sanitize_key( (string) $tab['id'] ) : sanitize_key( (string) $key );
+			if ( '' === $id ) {
+				continue;
+			}
+			$out[ $id ] = array(
+				'id'      => $id,
+				'label'   => isset( $tab['label'] ) ? (string) $tab['label'] : $id,
+				'enabled' => ! array_key_exists( 'enabled', $tab ) || ! empty( $tab['enabled'] ),
+			);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Render the settings page.
 	 */
 	public function render_page(): void {
@@ -254,6 +304,16 @@ final class Settings {
 		$connected = '' !== $tokens['access_token'];
 		$has_secret = '' !== $settings['client_secret'];
 		$redirect   = OAuth::redirect_uri();
+		$tabs       = $this->settings_tabs();
+		$active     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $active || empty( $tabs[ $active ]['enabled'] ) ) {
+			foreach ( $tabs as $tab_id => $tab ) {
+				if ( ! empty( $tab['enabled'] ) ) {
+					$active = $tab_id;
+					break;
+				}
+			}
+		}
 		?>
 		<div class="wrap wpxa-settings">
 			<h1><?php echo esc_html__( 'WP X Articles', 'wp-x-articles' ); ?></h1>
@@ -261,9 +321,27 @@ final class Settings {
 				<?php echo esc_html__( 'Connect your X Developer App to publish WordPress content as native X Articles. This plugin sends post titles, content, and media to the X API (api.x.com), a third-party service.', 'wp-x-articles' ); ?>
 			</p>
 
+			<?php if ( count( $tabs ) > 1 ) : ?>
+				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'WP X Articles settings tabs', 'wp-x-articles' ); ?>">
+					<?php foreach ( $tabs as $tab_id => $tab ) : ?>
+						<?php if ( empty( $tab['enabled'] ) ) : ?>
+							<?php continue; ?>
+						<?php endif; ?>
+						<a
+							href="<?php echo esc_url( add_query_arg( array( 'page' => self::PAGE, 'tab' => $tab_id ), admin_url( 'options-general.php' ) ) ); ?>"
+							class="nav-tab <?php echo $active === $tab_id ? 'nav-tab-active' : ''; ?>"
+						>
+							<?php echo esc_html( (string) $tab['label'] ); ?>
+						</a>
+					<?php endforeach; ?>
+				</nav>
+			<?php endif; ?>
+
 			<form method="post" action="options.php" class="wpxa-settings-form">
 				<?php settings_fields( 'wpxa_settings_group' ); ?>
+				<input type="hidden" name="wpxa_active_tab" value="<?php echo esc_attr( $active ); ?>" />
 
+				<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo 'connection' === $active ? '' : 'hidden'; ?>>
 				<h2><?php echo esc_html__( 'X Developer App', 'wp-x-articles' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -310,7 +388,9 @@ final class Settings {
 						</td>
 					</tr>
 				</table>
+				</div>
 
+				<div class="wpxa-settings-panel<?php echo 'publishing' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="publishing" <?php echo 'publishing' === $active ? '' : 'hidden'; ?>>
 				<h2><?php echo esc_html__( 'Publishing', 'wp-x-articles' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -404,10 +484,25 @@ final class Settings {
 						</td>
 					</tr>
 				</table>
+				</div>
+
+				<?php
+				/**
+				 * Render extra settings tab bodies registered by Pro via wpxa_settings_tabs.
+				 *
+				 * Free plugin always keeps connection + publishing fields in the form
+				 * (inactive panels use the hidden attribute) so saves never wipe sibling tabs.
+				 *
+				 * @param string                                                      $active Active tab id.
+				 * @param array<string,array{id:string,label:string,enabled:bool}> $tabs   Tabs map.
+				 */
+				do_action( 'wpxa_render_settings_tab', $active, $tabs );
+				?>
 
 				<?php submit_button( __( 'Save settings', 'wp-x-articles' ) ); ?>
 			</form>
 
+			<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo 'connection' === $active ? '' : 'hidden'; ?>>
 			<hr />
 
 			<h2><?php echo esc_html__( 'Connection', 'wp-x-articles' ); ?></h2>
@@ -446,6 +541,7 @@ final class Settings {
 						</a>
 					<?php endif; ?>
 				</p>
+			</div>
 			</div>
 		</div>
 		<?php

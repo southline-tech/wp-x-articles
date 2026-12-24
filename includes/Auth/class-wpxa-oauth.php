@@ -273,7 +273,9 @@ final class OAuth {
 
 		if ( '' === $tokens['refresh_token'] ) {
 			$this->tokens->clear();
-			set_transient( 'wpxa_admin_notice_' . get_current_user_id(), array( 'type' => 'error', 'message' => __( 'X connection expired. Please reconnect.', 'wp-x-articles' ) ), MINUTE_IN_SECONDS );
+			$this->queue_token_expired_notice(
+				__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under Settings → WP X Articles.', 'wp-x-articles' )
+			);
 			return new \WP_Error( 'wpxa_refresh_missing', __( 'Refresh token missing. Please reconnect.', 'wp-x-articles' ) );
 		}
 
@@ -286,19 +288,30 @@ final class OAuth {
 		$result = $this->request_token( $body, $settings );
 		if ( is_wp_error( $result ) ) {
 			$this->tokens->clear();
-			set_transient(
-				'wpxa_admin_notice_' . get_current_user_id(),
-				array(
-					'type'    => 'error',
-					'message' => __( 'X token refresh failed. Please reconnect.', 'wp-x-articles' ),
-				),
-				MINUTE_IN_SECONDS
+			$this->queue_token_expired_notice(
+				__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under Settings → WP X Articles.', 'wp-x-articles' )
 			);
 			return $result;
 		}
 
 		$this->tokens->save_from_token_response( $result );
 		return true;
+	}
+
+	/**
+	 * Queue a dismissible admin notice for expired / failed OAuth tokens.
+	 *
+	 * @param string $message Notice text.
+	 */
+	private function queue_token_expired_notice( string $message ): void {
+		set_transient(
+			'wpxa_admin_notice_' . get_current_user_id(),
+			array(
+				'type'    => 'error',
+				'message' => $message,
+			),
+			HOUR_IN_SECONDS
+		);
 	}
 
 	/**
@@ -309,19 +322,20 @@ final class OAuth {
 			return;
 		}
 
+		$key    = 'wpxa_admin_notice_' . get_current_user_id();
+		$notice = get_transient( $key );
+		if ( is_array( $notice ) && ! empty( $notice['message'] ) ) {
+			delete_transient( $key );
+			$class = ( 'error' === ( $notice['type'] ?? '' ) ) ? 'notice-error' : 'notice-success';
+			printf(
+				'<div class="notice %1$s is-dismissible"><p>%2$s</p></div>',
+				esc_attr( $class ),
+				esc_html( (string) $notice['message'] )
+			);
+		}
+
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( ! $screen || 'settings_page_wpxa-settings' !== $screen->id ) {
-			$key = 'wpxa_admin_notice_' . get_current_user_id();
-			$notice = get_transient( $key );
-			if ( is_array( $notice ) && ! empty( $notice['message'] ) ) {
-				delete_transient( $key );
-				$class = ( 'error' === ( $notice['type'] ?? '' ) ) ? 'notice-error' : 'notice-success';
-				printf(
-					'<div class="notice %1$s is-dismissible"><p>%2$s</p></div>',
-					esc_attr( $class ),
-					esc_html( (string) $notice['message'] )
-				);
-			}
 			return;
 		}
 

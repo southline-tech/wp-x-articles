@@ -5,6 +5,7 @@ export type MockSummary = {
 	token: number;
 	draft: number;
 	publish: number;
+	tweet: number;
 	media: number;
 	users_me: number;
 	other: number;

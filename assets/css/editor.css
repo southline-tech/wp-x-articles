@@ -28,7 +28,26 @@
 	color: #646970;
 }
 
-.wpxa-classic-feedback {
+.wpxa-classic-feedback,
+.wpxa-teaser-feedback {
 	min-height: 1.2em;
 	margin-top: 0.5em;
+}
+
+.wpxa-teaser-counter {
+	font-size: 12px;
+	color: #646970;
+	margin: 0.25em 0 0.75em;
+}
+
+.wpxa-teaser-counter.is-over,
+.wpxa-teaser-counter.is-over .wpxa-teaser-count {
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.wpxa-teaser-panel .components-textarea-control__input,
+#wpxa_teaser .wpxa-teaser-text {
+	font-family: inherit;
+	line-height: 1.4;
 }

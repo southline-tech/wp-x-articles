@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 }
 if ( ! defined( 'WPXA_VERSION' ) ) {
-	define( 'WPXA_VERSION', '1.0.0' );
+	define( 'WPXA_VERSION', '1.1.0' );
 }
 if ( ! defined( 'WPXA_FILE' ) ) {
 	define( 'WPXA_FILE', dirname( __DIR__ ) . '/wp-x-articles.php' );
@@ -30,6 +30,9 @@ if ( ! defined( 'WPXA_BASENAME' ) ) {
 }
 if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
 	define( 'MINUTE_IN_SECONDS', 60 );
+}
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
+	define( 'HOUR_IN_SECONDS', 3600 );
 }
 
 // Prefer the plugin's WordPress-style autoloader so production paths stay covered.

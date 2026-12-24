@@ -66,6 +66,7 @@ final class WPXA_Mock_X_API {
 			'fail_path'        => '',
 			'article_id'       => '1900123456789012345',
 			'post_id'          => '1987654321098765432',
+			'tweet_id'         => '1765432109876543210',
 			'media_id'         => '1876543210987654321',
 			'username'         => 'wpxa_e2e',
 			'user_id'          => '1234567890',
@@ -261,6 +262,14 @@ final class WPXA_Mock_X_API {
 				'media_id'          => (string) $config['media_id'],
 				'media_id_string'   => (string) $config['media_id'],
 			);
+		} elseif ( preg_match( '#/2/tweets/?$#', $path ) && 'POST' === $method ) {
+			$status = 201;
+			$body   = array(
+				'data' => array(
+					'id'   => (string) $config['tweet_id'],
+					'text' => 'Mock teaser',
+				),
+			);
 		} elseif ( preg_match( '#/2/users/me#', $path ) ) {
 			$status = 200;
 			$body   = array(
@@ -447,6 +456,7 @@ final class WPXA_Mock_X_API {
 						'fail_path',
 						'article_id',
 						'post_id',
+						'tweet_id',
 						'media_id',
 						'username',
 						'user_id',
@@ -501,6 +511,7 @@ final class WPXA_Mock_X_API {
 			'token'         => 0,
 			'draft'         => 0,
 			'publish'       => 0,
+			'tweet'         => 0,
 			'media'         => 0,
 			'users_me'      => 0,
 			'other'         => 0,
@@ -515,6 +526,8 @@ final class WPXA_Mock_X_API {
 				++$summary['draft'];
 			} elseif ( preg_match( '#/2/articles/[0-9]+/publish#', $path ) ) {
 				++$summary['publish'];
+			} elseif ( preg_match( '#/2/tweets#', $path ) ) {
+				++$summary['tweet'];
 			} elseif ( false !== strpos( $path, '/2/media/upload' ) ) {
 				++$summary['media'];
 			} elseif ( preg_match( '#/2/users/me#', $path ) ) {
@@ -821,15 +834,63 @@ final class WPXA_Mock_X_API {
 			$post_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			wp_send_json_success(
 				array(
-					'id'           => $post_id,
-					'mode'         => (string) get_post_meta( $post_id, '_wpxa_mode', true ),
-					'article_id'   => (string) get_post_meta( $post_id, '_wpxa_article_id', true ),
-					'post_id'      => (string) get_post_meta( $post_id, '_wpxa_post_id', true ),
-					'article_url'  => (string) get_post_meta( $post_id, '_wpxa_article_url', true ),
-					'status'       => (string) get_post_meta( $post_id, '_wpxa_status', true ),
-					'last_error'   => (string) get_post_meta( $post_id, '_wpxa_last_error', true ),
+					'id'             => $post_id,
+					'mode'           => (string) get_post_meta( $post_id, '_wpxa_mode', true ),
+					'article_id'     => (string) get_post_meta( $post_id, '_wpxa_article_id', true ),
+					'post_id'        => (string) get_post_meta( $post_id, '_wpxa_post_id', true ),
+					'article_url'    => (string) get_post_meta( $post_id, '_wpxa_article_url', true ),
+					'status'         => (string) get_post_meta( $post_id, '_wpxa_status', true ),
+					'last_error'     => (string) get_post_meta( $post_id, '_wpxa_last_error', true ),
+					'teaser_post_id' => (string) get_post_meta( $post_id, '_wpxa_teaser_post_id', true ),
+					'teaser_url'     => (string) get_post_meta( $post_id, '_wpxa_teaser_url', true ),
 				)
 			);
+		}
+
+		if ( 'teaser-preview' === $cmd ) {
+			$post_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( $post_id <= 0 || ! class_exists( '\\WPXA\\Publish\\Teaser' ) ) {
+				wp_send_json_error( array( 'message' => 'Missing id or teaser class' ), 400 );
+			}
+			$result = ( new \WPXA\Publish\Teaser() )->preview( $post_id );
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error(
+					array(
+						'code'    => $result->get_error_code(),
+						'message' => $result->get_error_message(),
+						'data'    => $result->get_error_data(),
+					),
+					400
+				);
+			}
+			wp_send_json_success( $result );
+		}
+
+		if ( 'teaser-post' === $cmd ) {
+			$post_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$text    = isset( $_POST['text'] ) ? sanitize_textarea_field( wp_unslash( (string) $_POST['text'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$attach  = ! empty( $_POST['attach_image'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$confirm = ! empty( $_POST['confirm'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( $post_id <= 0 || ! class_exists( '\\WPXA\\Publish\\Teaser' ) ) {
+				wp_send_json_error( array( 'message' => 'Missing id or teaser class' ), 400 );
+			}
+			$result = ( new \WPXA\Publish\Teaser() )->post( $post_id, $text, $attach, $confirm );
+			if ( is_wp_error( $result ) ) {
+				$data = $result->get_error_data();
+				$status = 400;
+				if ( is_array( $data ) && isset( $data['status'] ) ) {
+					$status = (int) $data['status'];
+				}
+				wp_send_json_error(
+					array(
+						'code'    => $result->get_error_code(),
+						'message' => $result->get_error_message(),
+						'data'    => $data,
+					),
+					$status > 0 ? $status : 400
+				);
+			}
+			wp_send_json_success( $result );
 		}
 
 		if ( 'clear-tokens' === $cmd ) {
