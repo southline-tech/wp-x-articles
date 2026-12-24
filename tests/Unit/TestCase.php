@@ -79,6 +79,21 @@ abstract class TestCase extends PHPUnitTestCase {
 				return json_encode( $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
 			}
 		);
+		Functions\when( 'wp_strip_all_tags' )->alias(
+			static function ( $string, $remove_breaks = false ) {
+				$string = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $string );
+				$string = strip_tags( (string) $string );
+				if ( $remove_breaks ) {
+					$string = preg_replace( '/[\r\n\t ]+/', ' ', $string );
+				}
+				return trim( (string) $string );
+			}
+		);
+		Functions\when( 'wp_generate_password' )->alias(
+			static function ( $length = 12, $special_chars = true, $extra_special_chars = false ) {
+				return substr( str_repeat( 'abcdef0123456789', 4 ), 0, (int) $length );
+			}
+		);
 		Functions\when( 'wp_salt' )->justReturn( 'test-auth-salt-value-for-unit-tests' );
 		Functions\when( 'admin_url' )->alias(
 			static function ( $path = '' ) {
