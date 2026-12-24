@@ -179,7 +179,13 @@ final class Settings {
 			$secret = (string) $input['client_secret'];
 			// Blank submit keeps the existing encrypted value.
 			if ( '' !== $secret && '********' !== $secret ) {
-				$out['client_secret'] = $this->crypto->encrypt( sanitize_text_field( $secret ) );
+				// update_option() → add_option() can sanitize twice on first save;
+				// skip re-encrypting an already-encrypted payload.
+				if ( $this->crypto->is_encrypted( $secret ) ) {
+					$out['client_secret'] = $secret;
+				} else {
+					$out['client_secret'] = $this->crypto->encrypt( sanitize_text_field( $secret ) );
+				}
 			}
 		}
 

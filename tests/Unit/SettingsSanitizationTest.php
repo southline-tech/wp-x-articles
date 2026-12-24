@@ -111,4 +111,31 @@ final class SettingsSanitizationTest extends TestCase {
 		$this->assertSame( 'plain-secret', $got['client_secret'] );
 		$this->assertSame( 'abc', $got['client_id'] );
 	}
+
+	/**
+	 * WordPress update_option() → add_option() sanitizes twice when the option
+	 * does not yet exist. The second pass must not re-encrypt client_secret.
+	 */
+	public function test_sanitize_is_idempotent_for_client_secret(): void {
+		$crypto  = new Crypto();
+		$plain   = 'exact-original-plaintext-secret';
+		$settings = new Settings( $crypto );
+
+		$input = array(
+			'client_id'     => 'cid-double',
+			'client_secret' => $plain,
+			'post_types'    => array( 'post' ),
+			'default_mode'  => 'manual',
+		);
+
+		$once  = $settings->sanitize( $input );
+		$twice = $settings->sanitize( $once );
+
+		$this->assertTrue( $crypto->is_encrypted( (string) $once['client_secret'] ) );
+		$this->assertSame( $once['client_secret'], $twice['client_secret'] );
+
+		$this->options['wpxa_settings'] = $twice;
+		$got = $settings->get();
+		$this->assertSame( $plain, $got['client_secret'] );
+	}
 }
