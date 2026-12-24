@@ -40,14 +40,14 @@ function wpxa_uninstall_for_blog(): void {
 }
 
 if ( is_multisite() ) {
-	$site_ids = get_sites(
+	$wpxa_site_ids = get_sites(
 		array(
 			'fields' => 'ids',
 			'number' => 0,
 		)
 	);
-	foreach ( $site_ids as $site_id ) {
-		switch_to_blog( (int) $site_id );
+	foreach ( $wpxa_site_ids as $wpxa_site_id ) {
+		switch_to_blog( (int) $wpxa_site_id );
 		wpxa_uninstall_for_blog();
 		restore_current_blog();
 	}

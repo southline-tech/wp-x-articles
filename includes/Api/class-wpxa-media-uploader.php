@@ -438,6 +438,9 @@ final class Media_Uploader {
 			$editor->resize( 2048, null, false );
 		}
 
+		if ( ! function_exists( 'wp_tempnam' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
 		$tmp = function_exists( 'wp_tempnam' ) ? wp_tempnam( 'wpxa-resized-' ) : false;
 		if ( ! is_string( $tmp ) || '' === $tmp ) {
 			return null;
