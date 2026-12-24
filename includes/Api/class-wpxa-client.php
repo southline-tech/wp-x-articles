@@ -100,6 +100,24 @@ final class Client {
 	}
 
 	/**
+	 * Upload a local media file (cover / inline image).
+	 *
+	 * @param string $file_path      Absolute filesystem path.
+	 * @param string $media_category Media category (default tweet_image).
+	 * @return array{media_id:string,media_category:string}|\WP_Error
+	 */
+	public function upload_media( string $file_path, string $media_category = Media_Uploader::MEDIA_CATEGORY ) {
+		return $this->media_uploader()->upload_file( $file_path, $media_category );
+	}
+
+	/**
+	 * Shared Media_Uploader bound to this client's transport and tokens.
+	 */
+	public function media_uploader(): Media_Uploader {
+		return new Media_Uploader( $this->http, $this->tokens, $this->oauth, $this->settings, $this );
+	}
+
+	/**
 	 * Perform a Bearer-authenticated JSON request.
 	 *
 	 * @param string                    $method        HTTP method.
