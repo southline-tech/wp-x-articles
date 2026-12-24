@@ -67,6 +67,13 @@ final class Publisher {
 	private Settings $settings;
 
 	/**
+	 * Post IDs waiting for meta to settle before auto-publish.
+	 *
+	 * @var array<int,true>
+	 */
+	private array $pending_publish = array();
+
+	/**
 	 * @param Client|null             $client      API client.
 	 * @param Decision|null           $decision    Decision.
 	 * @param Idempotency|null        $idempotency Idempotency.
@@ -91,10 +98,32 @@ final class Publisher {
 	}
 
 	/**
-	 * Hook callback for transition_post_status.
+	 * Register lifecycle hooks (deferred so Classic/REST meta is persisted first).
+	 */
+	public function register(): void {
+		add_action( 'transition_post_status', array( $this, 'on_transition_post_status' ), 10, 3 );
+		// After Editor::save_meta_box (priority 5) so Classic `_wpxa_mode` is available.
+		add_action( 'save_post', array( $this, 'on_save_post' ), 20, 2 );
+		add_action( 'wp_after_insert_post', array( $this, 'on_wp_after_insert_post' ), 20, 3 );
+		add_action( 'init', array( $this, 'register_rest_after_insert_hooks' ), 20 );
+	}
+
+	/**
+	 * Hook rest_after_insert_{type} so Gutenberg REST meta is written before publish.
+	 */
+	public function register_rest_after_insert_hooks(): void {
+		$types = get_post_types( array( 'public' => true ), 'names' );
+		foreach ( (array) $types as $type ) {
+			add_action( 'rest_after_insert_' . $type, array( $this, 'on_rest_after_insert' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * Mark a post for deferred publish when it first becomes published.
 	 *
-	 * Acts only when new status is publish and old is not publish
-	 * (covers draft/pending/future/auto-draft → publish).
+	 * Covers draft/pending/future/auto-draft → publish. Actual X API work runs
+	 * after Classic metabox / REST meta persistence (see on_save_post /
+	 * on_rest_after_insert), so the first Classic publish sees `_wpxa_mode`.
 	 *
 	 * @param string   $new_status New status.
 	 * @param string   $old_status Old status.
@@ -108,15 +137,142 @@ final class Publisher {
 			return;
 		}
 
+		// Classic: $_POST meta is not in postmeta yet during transition — hydrate now.
+		$this->hydrate_classic_meta_from_request( (int) $post->ID );
+
+		$this->pending_publish[ (int) $post->ID ] = true;
+
+		// Cron / programmatic publishes have no later metabox/REST meta write.
+		if ( $this->should_publish_immediately() ) {
+			$this->finish_pending_publish( (int) $post->ID, $post );
+		}
+	}
+
+	/**
+	 * Classic / admin save path: meta box has already run (priority 5).
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param \WP_Post $post    Post.
+	 */
+	public function on_save_post( int $post_id, $post ): void {
+		if ( ! $post instanceof \WP_Post ) {
+			return;
+		}
+		if ( ! isset( $this->pending_publish[ $post_id ] ) ) {
+			return;
+		}
+		// REST still writes show_in_rest meta after wp_insert_post; wait for rest_after_insert_*.
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return;
+		}
+
+		$this->finish_pending_publish( $post_id, $post );
+	}
+
+	/**
+	 * Safety net after insert (non-REST) if save_post did not clear the pending flag.
+	 *
+	 * @param int          $post_id Post ID.
+	 * @param \WP_Post     $post    Post.
+	 * @param bool         $update  Whether this is an update.
+	 */
+	public function on_wp_after_insert_post( int $post_id, $post, bool $update ): void {
+		if ( ! $post instanceof \WP_Post ) {
+			return;
+		}
+		if ( ! isset( $this->pending_publish[ $post_id ] ) ) {
+			return;
+		}
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return;
+		}
+
+		$this->finish_pending_publish( $post_id, $post );
+	}
+
+	/**
+	 * Gutenberg REST path: runs after registered post meta is updated.
+	 *
+	 * @param \WP_Post         $post     Post.
+	 * @param \WP_REST_Request $request  Request.
+	 * @param bool             $creating Whether creating.
+	 */
+	public function on_rest_after_insert( $post, $request = null, bool $creating = false ): void {
+		if ( ! $post instanceof \WP_Post ) {
+			return;
+		}
+		if ( ! isset( $this->pending_publish[ (int) $post->ID ] ) ) {
+			return;
+		}
+
+		$this->finish_pending_publish( (int) $post->ID, $post );
+	}
+
+	/**
+	 * Whether to run publish immediately from transition (cron / CLI / no form POST).
+	 */
+	private function should_publish_immediately(): bool {
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return false;
+		}
+		// Classic editor submit includes the metabox nonce; defer until save_post.
+		if ( isset( $_POST['wpxa_meta_nonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Persist Classic metabox fields from the current request before decisioning.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function hydrate_classic_meta_from_request( int $post_id ): void {
+		if ( ! isset( $_POST['wpxa_meta_nonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return;
+		}
+		$nonce = sanitize_text_field( wp_unslash( (string) $_POST['wpxa_meta_nonce'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! wp_verify_nonce( $nonce, 'wpxa_save_meta' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		if ( isset( $_POST['wpxa_mode'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			Meta::set( $post_id, Meta::MODE, Meta::sanitize_mode( wp_unslash( (string) $_POST['wpxa_mode'] ) ) );
+		}
+		if ( isset( $_POST['wpxa_title'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			Meta::set( $post_id, Meta::TITLE, sanitize_text_field( wp_unslash( (string) $_POST['wpxa_title'] ) ) );
+		}
+	}
+
+	/**
+	 * Run the deferred publish decision once meta is settled.
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param \WP_Post $post    Post.
+	 */
+	private function finish_pending_publish( int $post_id, \WP_Post $post ): void {
+		unset( $this->pending_publish[ $post_id ] );
+
+		// Re-load so Decision sees hydrated / REST-written meta.
+		$fresh = get_post( $post_id );
+		if ( $fresh instanceof \WP_Post ) {
+			$post = $fresh;
+		}
+		if ( 'publish' !== $post->post_status ) {
+			return;
+		}
+
 		$decision = $this->decision->for_transition( $post );
 		if ( ! $decision['should'] ) {
 			if ( 'kh_toc_parent' === $decision['reason'] ) {
-				Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_SKIPPED );
+				Meta::set( $post_id, Meta::STATUS, Meta::STATUS_SKIPPED );
 			}
 			return;
 		}
 
-		$this->run( (int) $post->ID, (string) $decision['mode'], false );
+		$this->run( $post_id, (string) $decision['mode'], false );
 	}
 
 	/**

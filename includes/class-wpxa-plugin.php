@@ -72,7 +72,7 @@ final class Plugin {
 		add_action( 'init', array( Meta::class, 'register' ) );
 
 		$publisher = new Publisher();
-		add_action( 'transition_post_status', array( $publisher, 'on_transition_post_status' ), 10, 3 );
+		$publisher->register();
 
 		( new Rest_Controller( $publisher ) )->register();
 		( new Crosslink() )->register();

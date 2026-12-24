@@ -39,7 +39,8 @@ final class Editor {
 	 */
 	public function register(): void {
 		add_action( 'add_meta_boxes', array( $this, 'register_meta_box' ) );
-		add_action( 'save_post', array( $this, 'save_meta_box' ), 10, 2 );
+		// Priority 5: persist Classic meta before Publisher deferred publish (save_post @ 20).
+		add_action( 'save_post', array( $this, 'save_meta_box' ), 5, 2 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_classic' ) );
 	}
@@ -58,7 +59,7 @@ final class Editor {
 	}
 
 	/**
-	 * Classic meta box.
+	 * Classic meta box (hidden in the block editor via __back_compat_meta_box).
 	 */
 	public function register_meta_box(): void {
 		foreach ( $this->enabled_post_types() as $type ) {
@@ -68,7 +69,12 @@ final class Editor {
 				array( $this, 'render_meta_box' ),
 				$type,
 				'side',
-				'default'
+				'default',
+				array(
+					// Hide in Gutenberg so the block sidebar owns per-post settings,
+					// and so meta-box-loader cannot overwrite REST-saved `_wpxa_mode`.
+					'__back_compat_meta_box' => true,
+				)
 			);
 		}
 	}
@@ -81,12 +87,12 @@ final class Editor {
 	public function render_meta_box( \WP_Post $post ): void {
 		wp_nonce_field( 'wpxa_save_meta', 'wpxa_meta_nonce' );
 
-		$mode        = Meta::get( (int) $post->ID, Meta::MODE );
-		$title       = Meta::get( (int) $post->ID, Meta::TITLE );
-		$status      = Meta::get( (int) $post->ID, Meta::STATUS );
-		$url         = Meta::get( (int) $post->ID, Meta::ARTICLE_URL );
-		$error       = Meta::get( (int) $post->ID, Meta::LAST_ERROR );
-		$article_id  = Meta::get( (int) $post->ID, Meta::ARTICLE_ID );
+		$mode       = Meta::get( (int) $post->ID, Meta::MODE );
+		$title      = Meta::get( (int) $post->ID, Meta::TITLE );
+		$status     = Meta::get( (int) $post->ID, Meta::STATUS );
+		$url        = Meta::get( (int) $post->ID, Meta::ARTICLE_URL );
+		$error      = Meta::get( (int) $post->ID, Meta::LAST_ERROR );
+		$article_id = Meta::get( (int) $post->ID, Meta::ARTICLE_ID );
 		?>
 		<p>
 			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'wp-x-articles' ); ?></strong></label><br />
@@ -144,6 +150,9 @@ final class Editor {
 	/**
 	 * Save Classic meta box fields.
 	 *
+	 * Skips Gutenberg's meta-box-loader request so a stale Classic form cannot
+	 * overwrite `_wpxa_mode` / `_wpxa_title` already persisted via REST.
+	 *
 	 * @param int      $post_id Post ID.
 	 * @param \WP_Post $post    Post.
 	 */
@@ -155,6 +164,10 @@ final class Editor {
 			return;
 		}
 		if ( wp_is_post_revision( $post_id ) ) {
+			return;
+		}
+		// Gutenberg re-posts registered metaboxes via meta-box-loader after REST.
+		if ( isset( $_REQUEST['meta-box-loader'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 		if ( ! isset( $_POST['wpxa_meta_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( (string) $_POST['wpxa_meta_nonce'] ) ), 'wpxa_save_meta' ) ) {
@@ -194,7 +207,7 @@ final class Editor {
 		wp_enqueue_script(
 			'wpxa-editor-sidebar',
 			WPXA_URL . 'assets/js/editor-sidebar.js',
-			array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-i18n' ),
+			array( 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-i18n' ),
 			WPXA_VERSION,
 			true
 		);
@@ -248,9 +261,9 @@ final class Editor {
 			'wpxa-classic-editor',
 			'wpxaClassic',
 			array(
-				'restUrl'   => esc_url_raw( rest_url( Rest_Controller::NAMESPACE . '/posts/' ) ),
-				'nonce'     => wp_create_nonce( 'wp_rest' ),
-				'i18n'      => $this->i18n(),
+				'restUrl' => esc_url_raw( rest_url( Rest_Controller::NAMESPACE . '/posts/' ) ),
+				'nonce'   => wp_create_nonce( 'wp_rest' ),
+				'i18n'    => $this->i18n(),
 			)
 		);
 	}
@@ -262,26 +275,26 @@ final class Editor {
 	 */
 	private function i18n(): array {
 		return array(
-			'panelTitle'       => __( 'X Articles', 'wp-x-articles' ),
-			'mode'             => __( 'Mode', 'wp-x-articles' ),
-			'inherit'          => __( 'Inherit default', 'wp-x-articles' ),
-			'publish'          => __( 'Publish', 'wp-x-articles' ),
-			'draft'            => __( 'Draft', 'wp-x-articles' ),
-			'skip'             => __( 'Skip', 'wp-x-articles' ),
-			'customTitle'      => __( 'Custom X title', 'wp-x-articles' ),
-			'status'           => __( 'Status', 'wp-x-articles' ),
-			'viewOnX'          => __( 'View on X', 'wp-x-articles' ),
-			'publishNow'       => __( 'Publish to X Articles now', 'wp-x-articles' ),
-			'createDraft'      => __( 'Create X Draft', 'wp-x-articles' ),
-			'publishDraft'     => __( 'Publish existing X draft', 'wp-x-articles' ),
-			'noSync'           => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'wp-x-articles' ),
-			'working'          => __( 'Working…', 'wp-x-articles' ),
-			'error'            => __( 'Request failed.', 'wp-x-articles' ),
-			'statusNone'       => __( 'Not sent', 'wp-x-articles' ),
-			'statusDraft'      => __( 'Draft created', 'wp-x-articles' ),
-			'statusPublished'  => __( 'Published', 'wp-x-articles' ),
-			'statusFailed'     => __( 'Failed', 'wp-x-articles' ),
-			'statusSkipped'    => __( 'Skipped', 'wp-x-articles' ),
+			'panelTitle'      => __( 'X Articles', 'wp-x-articles' ),
+			'mode'            => __( 'Mode', 'wp-x-articles' ),
+			'inherit'         => __( 'Inherit default', 'wp-x-articles' ),
+			'publish'         => __( 'Publish', 'wp-x-articles' ),
+			'draft'           => __( 'Draft', 'wp-x-articles' ),
+			'skip'            => __( 'Skip', 'wp-x-articles' ),
+			'customTitle'     => __( 'Custom X title', 'wp-x-articles' ),
+			'status'          => __( 'Status', 'wp-x-articles' ),
+			'viewOnX'         => __( 'View on X', 'wp-x-articles' ),
+			'publishNow'      => __( 'Publish to X Articles now', 'wp-x-articles' ),
+			'createDraft'     => __( 'Create X Draft', 'wp-x-articles' ),
+			'publishDraft'    => __( 'Publish existing X draft', 'wp-x-articles' ),
+			'noSync'          => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'wp-x-articles' ),
+			'working'         => __( 'Working…', 'wp-x-articles' ),
+			'error'           => __( 'Request failed.', 'wp-x-articles' ),
+			'statusNone'      => __( 'Not sent', 'wp-x-articles' ),
+			'statusDraft'     => __( 'Draft created', 'wp-x-articles' ),
+			'statusPublished' => __( 'Published', 'wp-x-articles' ),
+			'statusFailed'    => __( 'Failed', 'wp-x-articles' ),
+			'statusSkipped'   => __( 'Skipped', 'wp-x-articles' ),
 		);
 	}
 

@@ -121,4 +121,22 @@ final class CrosslinkTest extends TestCase {
 		$this->assertStringContainsString( 'Discuss', $html );
 		$this->assertStringContainsString( 'https://x.com/i/article/7', $html );
 	}
+
+	public function test_block_registers_with_api_version_3(): void {
+		$captured = null;
+		Functions\when( 'wp_register_script' )->justReturn( true );
+		Functions\when( 'wp_register_style' )->justReturn( true );
+		Functions\when( 'register_block_type' )->alias(
+			static function ( $name, $args = array() ) use ( &$captured ) {
+				$captured = array( $name, $args );
+				return true;
+			}
+		);
+
+		$this->crosslink()->register_block();
+
+		$this->assertIsArray( $captured );
+		$this->assertSame( Crosslink::BLOCK, $captured[0] );
+		$this->assertSame( 3, $captured[1]['api_version'] );
+	}
 }

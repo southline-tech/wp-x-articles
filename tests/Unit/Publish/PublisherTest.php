@@ -449,6 +449,114 @@ final class PublisherTest extends TestCase {
 	}
 
 	/**
+	 * Classic Editor first publish: transition runs before metabox save_post.
+	 * Mode from $_POST must be hydrated so auto-publish is not skipped as manual.
+	 */
+	public function test_classic_first_publish_defers_until_meta_persisted(): void {
+		Functions\when( 'wp_verify_nonce' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		list( $publisher, $transport ) = $this->make_publisher( array( 'default_mode' => 'manual' ) );
+		$post = $this->make_post(
+			array(
+				'post_type'    => 'kh_short_story',
+				'post_status'  => 'publish',
+				'post_content' => '<p>Story body</p>',
+			)
+		);
+
+		$_POST['wpxa_meta_nonce'] = 'valid-nonce';
+		$_POST['wpxa_mode']       = 'publish';
+		$_POST['wpxa_title']      = 'Classic X Title';
+
+		// transition_post_status fires before Classic save_post persists meta.
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+
+		// Must not publish yet (deferred), but mode/title should already be hydrated.
+		$this->assertCount( 0, $transport->requests );
+		$this->assertSame( 'publish', Meta::get( (int) $post->ID, Meta::MODE ) );
+		$this->assertSame( 'Classic X Title', Meta::get( (int) $post->ID, Meta::TITLE ) );
+
+		// Editor::save_meta_box (priority 5) then Publisher::on_save_post (priority 20).
+		$publisher->on_save_post( (int) $post->ID, $post );
+
+		$this->assertNotNull( $this->draft_request( $transport ) );
+		$draft = $this->draft_request( $transport );
+		$body  = json_decode( (string) $draft['body'], true );
+		$this->assertSame( 'Classic X Title', $body['title'] );
+		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+
+		$_POST = array();
+	}
+
+	/**
+	 * Gutenberg REST path: finish deferred publish on rest_after_insert_*.
+	 */
+	public function test_rest_after_insert_finishes_deferred_publish(): void {
+		Functions\when( 'wp_verify_nonce' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		list( $publisher, $transport ) = $this->make_publisher( array( 'default_mode' => 'manual' ) );
+		$post = $this->make_post( array( 'post_content' => '<p>REST publish</p>' ) );
+
+		// Use Classic nonce only to force deferral without defining REST_REQUEST.
+		$_POST['wpxa_meta_nonce'] = 'nonce';
+		$_POST['wpxa_mode']       = 'publish';
+
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+		$this->assertCount( 0, $transport->requests );
+
+		unset( $_POST['wpxa_meta_nonce'], $_POST['wpxa_mode'] );
+		// REST meta is already written by the time rest_after_insert fires.
+		Meta::set( (int) $post->ID, Meta::MODE, 'publish' );
+
+		$publisher->on_rest_after_insert( $post, null, false );
+
+		$this->assertNotNull( $this->draft_request( $transport ) );
+		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+
+		$_POST = array();
+	}
+
+	/**
+	 * Deferred finish is idempotent: second save_post after clear is a no-op.
+	 */
+	public function test_deferred_publish_idempotent_across_save_and_after_insert(): void {
+		Functions\when( 'wp_verify_nonce' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		list( $publisher, $transport ) = $this->make_publisher( array( 'default_mode' => 'manual' ) );
+		$post = $this->make_post( array( 'post_content' => '<p>Once</p>' ) );
+
+		$_POST['wpxa_meta_nonce'] = 'nonce';
+		$_POST['wpxa_mode']       = 'publish';
+
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+		$publisher->on_save_post( (int) $post->ID, $post );
+		$after_first = count( $transport->requests );
+		$this->assertGreaterThanOrEqual( 2, $after_first );
+
+		$publisher->on_wp_after_insert_post( (int) $post->ID, $post, true );
+		$publisher->on_save_post( (int) $post->ID, $post );
+		$this->assertCount( $after_first, $transport->requests );
+
+		$_POST = array();
+	}
+
+	public function test_register_hooks_deferred_lifecycle(): void {
+		list( $publisher ) = $this->make_publisher();
+		$publisher->register();
+
+		$this->assertNotEmpty( $this->actions['transition_post_status'] ?? array() );
+		$this->assertNotEmpty( $this->actions['save_post'] ?? array() );
+		$this->assertNotEmpty( $this->actions['wp_after_insert_post'] ?? array() );
+		$this->assertNotEmpty( $this->actions['init'] ?? array() );
+	}
+
+	/**
 	 * @param array<int,string> $haystacks Haystacks.
 	 * @param string            $needle    Needle.
 	 */

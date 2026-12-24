@@ -1,12 +1,19 @@
 ( function ( wp ) {
 	'use strict';
 
-	if ( ! wp || ! wp.plugins || ! wp.editPost || ! wp.element || ! wp.components || ! wp.data || ! wp.apiFetch ) {
+	if ( ! wp || ! wp.plugins || ! wp.element || ! wp.components || ! wp.data || ! wp.apiFetch ) {
 		return;
 	}
 
 	var registerPlugin = wp.plugins.registerPlugin;
-	var PluginDocumentSettingPanel = wp.editPost.PluginDocumentSettingPanel;
+	// Prefer wp.editor (WP 6.6+); fall back to deprecated wp.editPost export.
+	var PluginDocumentSettingPanel =
+		( wp.editor && wp.editor.PluginDocumentSettingPanel ) ||
+		( wp.editPost && wp.editPost.PluginDocumentSettingPanel );
+	if ( ! PluginDocumentSettingPanel ) {
+		return;
+	}
+
 	var el = wp.element.createElement;
 	var useState = wp.element.useState;
 	var useEffect = wp.element.useEffect;
@@ -19,6 +26,7 @@
 	var useSelect = wp.data.useSelect;
 	var useDispatch = wp.data.useDispatch;
 	var apiFetch = wp.apiFetch;
+	var select = wp.data.select;
 
 	var i18n = ( window.wpxaEditor && window.wpxaEditor.i18n ) || {};
 	var restNamespace = ( window.wpxaEditor && window.wpxaEditor.restNamespace ) || 'wpxa/v1';
@@ -39,12 +47,12 @@
 	}
 
 	function Panel() {
-		var postId = useSelect( function ( select ) {
-			return select( 'core/editor' ).getCurrentPostId();
+		var postId = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getCurrentPostId();
 		}, [] );
 
-		var meta = useSelect( function ( select ) {
-			return select( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
+		var meta = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
 		}, [] );
 
 		var editPost = useDispatch( 'core/editor' ).editPost;
@@ -73,10 +81,21 @@
 			[ lastError ]
 		);
 
+		/**
+		 * Atomically merge meta keys so sequential updates cannot clobber each other.
+		 *
+		 * @param {Object} patch Meta keys to merge.
+		 */
+		function updateMetaBatch( patch ) {
+			var current =
+				( select( 'core/editor' ).getEditedPostAttribute( 'meta' ) ) || meta || {};
+			editPost( { meta: Object.assign( {}, current, patch ) } );
+		}
+
 		function updateMeta( key, value ) {
 			var next = {};
 			next[ key ] = value;
-			editPost( { meta: Object.assign( {}, meta, next ) } );
+			updateMetaBatch( next );
 		}
 
 		function runAction( action ) {
@@ -94,19 +113,20 @@
 				.then( function ( result ) {
 					setBusy( false );
 					setMessage( ( result && result.message ) || '' );
+					var patch = { _wpxa_last_error: '' };
 					if ( result && result.article_url ) {
-						updateMeta( '_wpxa_article_url', result.article_url );
+						patch._wpxa_article_url = result.article_url;
 					}
 					if ( result && result.article_id ) {
-						updateMeta( '_wpxa_article_id', result.article_id );
+						patch._wpxa_article_id = result.article_id;
 					}
 					if ( result && result.status ) {
-						updateMeta( '_wpxa_status', result.status );
+						patch._wpxa_status = result.status;
 					}
 					if ( result && result.post_id ) {
-						updateMeta( '_wpxa_post_id', result.post_id );
+						patch._wpxa_post_id = result.post_id;
 					}
-					updateMeta( '_wpxa_last_error', '' );
+					updateMetaBatch( patch );
 				} )
 				.catch( function ( err ) {
 					setBusy( false );
@@ -117,8 +137,10 @@
 						i18n.error ||
 						'Request failed.';
 					setError( msg );
-					updateMeta( '_wpxa_last_error', msg );
-					updateMeta( '_wpxa_status', 'failed' );
+					updateMetaBatch( {
+						_wpxa_last_error: msg,
+						_wpxa_status: 'failed',
+					} );
 				} );
 		}
 

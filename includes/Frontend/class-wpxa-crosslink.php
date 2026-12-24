@@ -93,7 +93,7 @@ final class Crosslink {
 		register_block_type(
 			self::BLOCK,
 			array(
-				'api_version'     => 2,
+				'api_version'     => 3,
 				'editor_script'   => 'wpxa-read-on-x-block',
 				'style'           => 'wpxa-crosslink',
 				'render_callback' => array( $this, 'render_block' ),

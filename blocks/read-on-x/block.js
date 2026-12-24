@@ -14,7 +14,7 @@
 	var __ = wp.i18n.__;
 
 	registerBlockType( 'wp-x-articles/read-on-x', {
-		apiVersion: 2,
+		apiVersion: 3,
 		title: __( 'Read on X', 'wp-x-articles' ),
 		description: __( 'Link to the published X Article for this post.', 'wp-x-articles' ),
 		icon: 'share',
