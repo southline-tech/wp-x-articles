@@ -4,7 +4,8 @@
   "description": "Dev tooling: WordPress Playground sandbox and Playwright E2E for WP X Articles",
   "scripts": {
     "wp:start": "node playground/wp-start.mjs",
-    "test:e2e": "playwright test"
+    "wp:start:kh": "WPXA_BLUEPRINT=kh node playground/wp-start.mjs",
+    "test:e2e": "WPXA_BLUEPRINT=kh playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.1",

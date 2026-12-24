@@ -2,7 +2,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
-const blueprint = path.join( repoRoot, 'playground', 'blueprint.json' );
 const mountTarget = `${ repoRoot }:/wordpress/wp-content/plugins/wp-x-articles`;
 
 const playgroundCliEntry = path.join(
@@ -13,9 +12,23 @@ const playgroundCliEntry = path.join(
 	'wp-playground.js'
 );
 
+/**
+ * Resolve which blueprint to use.
+ * Default for E2E/CI is the KH-compatible blueprint (covers all acceptance criteria).
+ * Set WPXA_BLUEPRINT=plugin for the plugin-only sandbox.
+ */
+export const resolveBlueprintPath = () => {
+	const which = ( process.env.WPXA_BLUEPRINT || 'kh' ).toLowerCase();
+	const file =
+		which === 'plugin' || which === 'only' || which === 'plugin-only'
+			? 'blueprint.json'
+			: 'blueprint.kh.json';
+	return path.join( repoRoot, 'playground', file );
+};
+
 export const playgroundCliArgs = () => [
 	'server',
-	`--blueprint=${ blueprint }`,
+	`--blueprint=${ resolveBlueprintPath() }`,
 	`--mount=${ mountTarget }`,
 	'--blueprint-may-read-adjacent-files',
 	'--php=8.2',

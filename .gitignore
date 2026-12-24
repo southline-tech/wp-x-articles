@@ -4,5 +4,6 @@ vendor/
 dist/
 test-results/
 playwright-report/
+e2e-screenshots/
 .phpunit.result.cache
 *.zip

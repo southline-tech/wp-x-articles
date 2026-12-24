@@ -13,7 +13,18 @@
     {
       "step": "setSiteOptions",
       "options": {
-        "permalink_structure": "/%postname%/"
+        "blogname": "WP X Articles E2E",
+        "permalink_structure": ""
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "wordpress.org/plugins",
+        "slug": "classic-editor"
+      },
+      "options": {
+        "activate": true
       }
     },
     {
@@ -22,7 +33,15 @@
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; update_option( 'wpxa_settings', array( 'client_id' => '', 'client_secret' => '', 'post_types' => array( 'post' ), 'default_mode' => 'manual', 'canonical_footer' => false, 'crosslink_enabled' => false, 'crosslink_auto_append' => false, 'kh_publish_toc_parents' => false, 'api_base' => 'https://api.x.com' ) ); ?>"
+      "code": "<?php require_once '/wordpress/wp-load.php'; $src='/wordpress/wp-content/plugins/wp-x-articles/playground/mu-plugins/wpxa-mock-x-api.php'; $dir='/wordpress/wp-content/mu-plugins'; if(!is_dir($dir)){mkdir($dir,0755,true);} if(is_readable($src)){copy($src,$dir.'/wpxa-mock-x-api.php');} update_option('classic-editor-replace','no-replace'); update_option('classic-editor-allow-users','allow'); ?>"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/plugins/wp-x-articles/playground/seed.php'; ?>"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; update_option( 'permalink_structure', '' ); global $wp_rewrite; if ( $wp_rewrite instanceof WP_Rewrite ) { $wp_rewrite->set_permalink_structure( '' ); $wp_rewrite->init(); } delete_option( 'rewrite_rules' ); flush_rewrite_rules( true ); ?>"
     }
   ]
 }

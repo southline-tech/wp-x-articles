@@ -1,0 +1,12 @@
+{
+    "crosslinkPostId": 5,
+    "crosslinkPostUrl": "/?p=5",
+    "khStandaloneId": 7,
+    "khTocId": 8,
+    "khChapterId": 9,
+    "settings": "/wp-admin/options-general.php?page=wpxa-settings",
+    "admin": "/wp-admin/",
+    "newPost": "/wp-admin/post-new.php",
+    "newClassic": "/wp-admin/post-new.php?classic-editor",
+    "hasKh": "1"
+}
