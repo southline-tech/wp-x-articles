@@ -666,20 +666,20 @@ final class Block_Parser {
 		}
 
 		if ( function_exists( 'wp_attachment_is_image' ) && ! wp_attachment_is_image( $attachment_id ) ) {
-			$this->builder->add_notice( __( 'Inline image skipped: attachment is not an image.', 'wp-x-articles' ) );
+			$this->builder->add_notice( __( 'Inline image skipped: attachment is not an image.', 'x-articles-publisher' ) );
 			return;
 		}
 
 		// When a user context is active, require read access to the attachment.
 		if ( function_exists( 'get_current_user_id' ) && (int) get_current_user_id() > 0 ) {
 			if ( ! current_user_can( 'read_post', $attachment_id ) ) {
-				$this->builder->add_notice( __( 'Inline image skipped: insufficient permission to read attachment.', 'wp-x-articles' ) );
+				$this->builder->add_notice( __( 'Inline image skipped: insufficient permission to read attachment.', 'x-articles-publisher' ) );
 				return;
 			}
 		}
 
 		if ( null === $this->media ) {
-			$this->builder->add_notice( __( 'Inline image skipped: media uploader not available.', 'wp-x-articles' ) );
+			$this->builder->add_notice( __( 'Inline image skipped: media uploader not available.', 'x-articles-publisher' ) );
 			return;
 		}
 
@@ -731,7 +731,7 @@ final class Block_Parser {
 		$this->builder->add_notice(
 			sprintf(
 				/* translators: %s: image URL */
-				__( 'Inline image skipped (unsupported or unresolved): %s', 'wp-x-articles' ),
+				__( 'Inline image skipped (unsupported or unresolved): %s', 'x-articles-publisher' ),
 				$src
 			)
 		);

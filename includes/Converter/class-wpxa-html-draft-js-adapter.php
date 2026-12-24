@@ -119,7 +119,7 @@ final class Html_Draft_Js_Adapter implements Content_Converter {
 		}
 
 		if ( empty( $result['title'] ) || empty( $result['content_state'] ) || ! is_array( $result['content_state'] ) ) {
-			return new \WP_Error( 'wpxa_invalid_payload', __( 'Converter returned an invalid draft payload.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_invalid_payload', __( 'Converter returned an invalid draft payload.', 'x-articles-publisher' ) );
 		}
 
 		$payload = array(

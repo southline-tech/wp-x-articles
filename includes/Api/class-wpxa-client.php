@@ -84,7 +84,7 @@ final class Client {
 	 */
 	public function publish( string $article_id ) {
 		if ( ! preg_match( '/^[0-9]{1,19}$/', $article_id ) ) {
-			return new \WP_Error( 'wpxa_invalid_article_id', __( 'Invalid article id.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_invalid_article_id', __( 'Invalid article id.', 'x-articles-publisher' ) );
 		}
 
 		return $this->authorized_json( 'POST', '/2/articles/' . rawurlencode( $article_id ) . '/publish', null, 200 );
@@ -146,7 +146,7 @@ final class Client {
 
 		$tokens = $this->tokens->get();
 		if ( '' === $tokens['access_token'] ) {
-			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'x-articles-publisher' ) );
 		}
 
 		$settings = $this->settings->get();
@@ -163,7 +163,7 @@ final class Client {
 			$headers['Content-Type'] = 'application/json';
 			$encoded                 = wp_json_encode( $json_body );
 			if ( false === $encoded ) {
-				return new \WP_Error( 'wpxa_json_encode', __( 'Could not encode request body.', 'wp-x-articles' ) );
+				return new \WP_Error( 'wpxa_json_encode', __( 'Could not encode request body.', 'x-articles-publisher' ) );
 			}
 			$body = $encoded;
 		}
@@ -196,7 +196,7 @@ final class Client {
 		}
 
 		$type   = '';
-		$detail = __( 'X API request failed.', 'wp-x-articles' );
+		$detail = __( 'X API request failed.', 'x-articles-publisher' );
 
 		if ( isset( $decoded['detail'] ) && is_string( $decoded['detail'] ) ) {
 			$detail = $decoded['detail'];
@@ -214,16 +214,16 @@ final class Client {
 
 		// Prefer clear, actionable copy for common billing / rate-limit failures.
 		if ( 402 === $status ) {
-			$detail = __( 'X API credits are required or depleted. Add credits in the X Developer Console, then try again.', 'wp-x-articles' );
+			$detail = __( 'X API credits are required or depleted. Add credits in the X Developer Console, then try again.', 'x-articles-publisher' );
 		} elseif ( 429 === $status ) {
 			$retry_hint = isset( $headers['retry-after'] ) ? (string) $headers['retry-after'] : '';
 			$detail     = '' !== $retry_hint
 				? sprintf(
 					/* translators: %s: Retry-After seconds */
-					__( 'X API rate limit reached. Wait %s seconds, then try again.', 'wp-x-articles' ),
+					__( 'X API rate limit reached. Wait %s seconds, then try again.', 'x-articles-publisher' ),
 					$retry_hint
 				)
-				: __( 'X API rate limit reached. Wait a moment, then try again.', 'wp-x-articles' );
+				: __( 'X API rate limit reached. Wait a moment, then try again.', 'x-articles-publisher' );
 		}
 
 		$retry_after = isset( $headers['retry-after'] ) ? (string) $headers['retry-after'] : '';

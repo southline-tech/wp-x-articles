@@ -36,7 +36,7 @@
 	var maxLength = teaserCfg.maxLength || 280;
 	var urlWeight = teaserCfg.urlWeight || 23;
 	var panelsCfg = ( window.wpxaEditor && window.wpxaEditor.panels ) || [
-		{ id: 'articles', title: i18n.panelTitle || 'X Articles', enabled: true },
+		{ id: 'articles', title: i18n.panelTitle || 'X Articles Publisher', enabled: true },
 		{ id: 'teaser', title: i18n.teaserPanelTitle || 'X Teaser', enabled: true },
 	];
 
@@ -193,7 +193,7 @@
 			PluginDocumentSettingPanel,
 			{
 				name: 'wpxa-articles',
-				title: panelTitle( 'articles', i18n.panelTitle || 'X Articles' ),
+				title: panelTitle( 'articles', i18n.panelTitle || 'X Articles Publisher' ),
 				className: 'wpxa-editor-panel',
 			},
 			el( SelectControl, {

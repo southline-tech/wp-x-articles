@@ -257,7 +257,7 @@ final class Teaser {
 	public function preview( int $post_id ) {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof \WP_Post ) {
-			return new \WP_Error( 'wpxa_teaser_missing_post', __( 'Post not found.', 'wp-x-articles' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'wpxa_teaser_missing_post', __( 'Post not found.', 'x-articles-publisher' ), array( 'status' => 404 ) );
 		}
 
 		$text = self::build_default_text( $post );
@@ -288,14 +288,14 @@ final class Teaser {
 	public function post( int $post_id, string $text, bool $attach_image = false, bool $confirm = false ) {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof \WP_Post ) {
-			return new \WP_Error( 'wpxa_teaser_missing_post', __( 'Post not found.', 'wp-x-articles' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'wpxa_teaser_missing_post', __( 'Post not found.', 'x-articles-publisher' ), array( 'status' => 404 ) );
 		}
 
 		$existing_id = Meta::get( $post_id, Meta::TEASER_POST_ID );
 		if ( '' !== $existing_id && ! $confirm ) {
 			return new \WP_Error(
 				'wpxa_teaser_already_posted',
-				__( 'A teaser was already posted for this post. Confirm to post another.', 'wp-x-articles' ),
+				__( 'A teaser was already posted for this post. Confirm to post another.', 'x-articles-publisher' ),
 				array(
 					'status'         => 409,
 					'teaser_post_id' => $existing_id,
@@ -324,7 +324,7 @@ final class Teaser {
 				'wpxa_teaser_too_long',
 				sprintf(
 					/* translators: %d: max weighted character count */
-					__( 'Teaser exceeds the %d character weighted limit.', 'wp-x-articles' ),
+					__( 'Teaser exceeds the %d character weighted limit.', 'x-articles-publisher' ),
 					self::MAX_WEIGHTED_LENGTH
 				),
 				array( 'status' => 400 )
@@ -387,7 +387,7 @@ final class Teaser {
 			'text'          => $text,
 			'weighted_length' => self::weighted_length( $text ),
 			'web_intent_url'=> self::web_intent_url( $text ),
-			'message'       => __( 'Teaser posted to X.', 'wp-x-articles' ),
+			'message'       => __( 'Teaser posted to X.', 'x-articles-publisher' ),
 		);
 
 		/**

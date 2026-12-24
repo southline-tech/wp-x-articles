@@ -13,7 +13,7 @@
     {
       "step": "setSiteOptions",
       "options": {
-        "blogname": "WP X Articles + KH E2E",
+        "blogname": "X Articles Publisher + KH E2E",
         "permalink_structure": ""
       }
     },
@@ -49,15 +49,15 @@
     },
     {
       "step": "activatePlugin",
-      "pluginPath": "wp-x-articles/wp-x-articles.php"
+      "pluginPath": "x-articles-publisher/x-articles-publisher.php"
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; $src='/wordpress/wp-content/plugins/wp-x-articles/playground/mu-plugins/wpxa-mock-x-api.php'; $dir='/wordpress/wp-content/mu-plugins'; if(!is_dir($dir)){mkdir($dir,0755,true);} if(is_readable($src)){copy($src,$dir.'/wpxa-mock-x-api.php');} update_option('classic-editor-replace','no-replace'); update_option('classic-editor-allow-users','allow'); ?>"
+      "code": "<?php require_once '/wordpress/wp-load.php'; $src='/wordpress/wp-content/plugins/x-articles-publisher/playground/mu-plugins/wpxa-mock-x-api.php'; $dir='/wordpress/wp-content/mu-plugins'; if(!is_dir($dir)){mkdir($dir,0755,true);} if(is_readable($src)){copy($src,$dir.'/wpxa-mock-x-api.php');} update_option('classic-editor-replace','no-replace'); update_option('classic-editor-allow-users','allow'); ?>"
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/plugins/wp-x-articles/playground/seed.php'; ?>"
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/plugins/x-articles-publisher/playground/seed.php'; ?>"
     },
     {
       "step": "runPHP",

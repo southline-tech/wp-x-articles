@@ -1,6 +1,6 @@
 <?php
 /**
- * Playground seed for WP X Articles E2E / manual QA.
+ * Playground seed for X Articles Publisher E2E / manual QA.
  *
  * Loaded via blueprint runPHP after plugins are activated.
  *
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Install the mock X API mu-plugin from the mounted plugin tree.
  */
 function wpxa_seed_install_mock_mu_plugin(): void {
-	$src = WP_PLUGIN_DIR . '/wp-x-articles/playground/mu-plugins/wpxa-mock-x-api.php';
+	$src = WP_PLUGIN_DIR . '/x-articles-publisher/playground/mu-plugins/wpxa-mock-x-api.php';
 	$dest_dir = WP_CONTENT_DIR . '/mu-plugins';
 	$dest     = $dest_dir . '/wpxa-mock-x-api.php';
 
@@ -101,7 +101,7 @@ function wpxa_seed_content(): array {
 			'post_name'    => 'wpxa-crosslink-demo',
 			'post_status'  => 'publish',
 			'post_type'    => 'post',
-			'post_content' => "<!-- wp:paragraph --><p>Seeded post with a Read on X shortcode and block.</p><!-- /wp:paragraph -->\n\n<!-- wp:shortcode -->\n[wpxa_read_on_x]\n<!-- /wp:shortcode -->\n\n<!-- wp:wp-x-articles/read-on-x /-->",
+			'post_content' => "<!-- wp:paragraph --><p>Seeded post with a Read on X shortcode and block.</p><!-- /wp:paragraph -->\n\n<!-- wp:shortcode -->\n[wpxa_read_on_x]\n<!-- /wp:shortcode -->\n\n<!-- wp:x-articles-publisher/read-on-x /-->",
 		),
 		true
 	);
@@ -209,7 +209,7 @@ function wpxa_seed_write_urls( array $urls ): void {
 	$urls['hasKh']        = post_type_exists( 'kh_short_story' ) ? '1' : '0';
 
 	$json = wp_json_encode( $urls, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
-	$path = WP_PLUGIN_DIR . '/wp-x-articles/playground/seed-urls.json';
+	$path = WP_PLUGIN_DIR . '/x-articles-publisher/playground/seed-urls.json';
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 	file_put_contents( $path, $json ? $json : '{}' );
 }

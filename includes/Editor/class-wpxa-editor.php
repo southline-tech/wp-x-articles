@@ -69,12 +69,12 @@ final class Editor {
 		$panels = array(
 			'articles' => array(
 				'id'      => 'articles',
-				'title'   => __( 'X Articles', 'wp-x-articles' ),
+				'title'   => __( 'X Articles Publisher', 'x-articles-publisher' ),
 				'enabled' => true,
 			),
 			'teaser'   => array(
 				'id'      => 'teaser',
-				'title'   => __( 'X Teaser', 'wp-x-articles' ),
+				'title'   => __( 'X Teaser', 'x-articles-publisher' ),
 				'enabled' => true,
 			),
 		);
@@ -120,7 +120,7 @@ final class Editor {
 			if ( ! empty( $panels['articles']['enabled'] ) ) {
 				add_meta_box(
 					'wpxa_articles',
-					(string) ( $panels['articles']['title'] ?? __( 'X Articles', 'wp-x-articles' ) ),
+					(string) ( $panels['articles']['title'] ?? __( 'X Articles Publisher', 'x-articles-publisher' ) ),
 					array( $this, 'render_meta_box' ),
 					$type,
 					'side',
@@ -135,7 +135,7 @@ final class Editor {
 			if ( ! empty( $panels['teaser']['enabled'] ) ) {
 				add_meta_box(
 					'wpxa_teaser',
-					(string) ( $panels['teaser']['title'] ?? __( 'X Teaser', 'wp-x-articles' ) ),
+					(string) ( $panels['teaser']['title'] ?? __( 'X Teaser', 'x-articles-publisher' ) ),
 					array( $this, 'render_teaser_meta_box' ),
 					$type,
 					'side',
@@ -164,33 +164,33 @@ final class Editor {
 		$article_id = Meta::get( (int) $post->ID, Meta::ARTICLE_ID );
 		?>
 		<p>
-			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'wp-x-articles' ); ?></strong></label><br />
+			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'x-articles-publisher' ); ?></strong></label><br />
 			<select name="wpxa_mode" id="wpxa_mode" class="widefat">
-				<option value="" <?php selected( $mode, '' ); ?>><?php echo esc_html__( 'Inherit default', 'wp-x-articles' ); ?></option>
-				<option value="publish" <?php selected( $mode, 'publish' ); ?>><?php echo esc_html__( 'Publish', 'wp-x-articles' ); ?></option>
-				<option value="draft" <?php selected( $mode, 'draft' ); ?>><?php echo esc_html__( 'Draft', 'wp-x-articles' ); ?></option>
-				<option value="skip" <?php selected( $mode, 'skip' ); ?>><?php echo esc_html__( 'Skip', 'wp-x-articles' ); ?></option>
+				<option value="" <?php selected( $mode, '' ); ?>><?php echo esc_html__( 'Inherit default', 'x-articles-publisher' ); ?></option>
+				<option value="publish" <?php selected( $mode, 'publish' ); ?>><?php echo esc_html__( 'Publish', 'x-articles-publisher' ); ?></option>
+				<option value="draft" <?php selected( $mode, 'draft' ); ?>><?php echo esc_html__( 'Draft', 'x-articles-publisher' ); ?></option>
+				<option value="skip" <?php selected( $mode, 'skip' ); ?>><?php echo esc_html__( 'Skip', 'x-articles-publisher' ); ?></option>
 			</select>
 		</p>
 		<p>
-			<label for="wpxa_title"><strong><?php echo esc_html__( 'Custom X title', 'wp-x-articles' ); ?></strong></label><br />
+			<label for="wpxa_title"><strong><?php echo esc_html__( 'Custom X title', 'x-articles-publisher' ); ?></strong></label><br />
 			<input type="text" class="widefat" name="wpxa_title" id="wpxa_title" value="<?php echo esc_attr( $title ); ?>" />
 		</p>
 		<p class="wpxa-status-line">
-			<strong><?php echo esc_html__( 'Status', 'wp-x-articles' ); ?>:</strong>
+			<strong><?php echo esc_html__( 'Status', 'x-articles-publisher' ); ?>:</strong>
 			<span class="wpxa-status-badge wpxa-status-badge--<?php echo esc_attr( $status ? $status : 'none' ); ?>">
 				<?php echo esc_html( $this->status_label( $status ) ); ?>
 			</span>
 		</p>
 		<?php if ( Meta::STATUS_PUBLISHED === $status ) : ?>
 			<p class="description">
-				<?php echo esc_html__( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'x-articles-publisher' ); ?>
 			</p>
 		<?php endif; ?>
 		<?php if ( '' !== $url ) : ?>
 			<p>
 				<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer">
-					<?php echo esc_html__( 'View on X', 'wp-x-articles' ); ?>
+					<?php echo esc_html__( 'View on X', 'x-articles-publisher' ); ?>
 				</a>
 			</p>
 		<?php endif; ?>
@@ -201,14 +201,14 @@ final class Editor {
 		<?php endif; ?>
 		<p class="wpxa-classic-actions">
 			<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-				<?php echo esc_html__( 'Publish to X Articles now', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Publish to X Articles now', 'x-articles-publisher' ); ?>
 			</button>
 			<button type="button" class="button wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-				<?php echo esc_html__( 'Create X Draft', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
 			</button>
 			<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
 				<button type="button" class="button wpxa-action" data-wpxa-action="publish-draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Publish existing X draft', 'wp-x-articles' ); ?>
+					<?php echo esc_html__( 'Publish existing X draft', 'x-articles-publisher' ); ?>
 				</button>
 			<?php endif; ?>
 		</p>
@@ -230,10 +230,10 @@ final class Editor {
 		$has_image   = (int) get_post_thumbnail_id( $post ) > 0;
 		?>
 		<p class="description">
-			<?php echo esc_html__( 'Draft-first: nothing posts until you click Post teaser to X.', 'wp-x-articles' ); ?>
+			<?php echo esc_html__( 'Draft-first: nothing posts until you click Post teaser to X.', 'x-articles-publisher' ); ?>
 		</p>
 		<p>
-			<label for="wpxa_teaser_text"><strong><?php echo esc_html__( 'Teaser text', 'wp-x-articles' ); ?></strong></label><br />
+			<label for="wpxa_teaser_text"><strong><?php echo esc_html__( 'Teaser text', 'x-articles-publisher' ); ?></strong></label><br />
 			<textarea
 				class="widefat wpxa-teaser-text"
 				id="wpxa_teaser_text"
@@ -245,35 +245,35 @@ final class Editor {
 			<span class="wpxa-teaser-count"><?php echo esc_html( (string) $weighted ); ?></span>
 			/
 			<?php echo esc_html( (string) Teaser::MAX_WEIGHTED_LENGTH ); ?>
-			<?php echo esc_html__( 'characters (URLs count as 23)', 'wp-x-articles' ); ?>
+			<?php echo esc_html__( 'characters (URLs count as 23)', 'x-articles-publisher' ); ?>
 		</p>
 		<?php if ( $has_image ) : ?>
 			<p>
 				<label>
 					<input type="checkbox" class="wpxa-teaser-attach-image" value="1" />
-					<?php echo esc_html__( 'Attach featured image', 'wp-x-articles' ); ?>
+					<?php echo esc_html__( 'Attach featured image', 'x-articles-publisher' ); ?>
 				</label>
 			</p>
 		<?php endif; ?>
 		<?php if ( '' !== $teaser_id ) : ?>
 			<p class="wpxa-status-line">
-				<strong><?php echo esc_html__( 'Teaser status', 'wp-x-articles' ); ?>:</strong>
-				<?php echo esc_html__( 'Posted', 'wp-x-articles' ); ?>
+				<strong><?php echo esc_html__( 'Teaser status', 'x-articles-publisher' ); ?>:</strong>
+				<?php echo esc_html__( 'Posted', 'x-articles-publisher' ); ?>
 			</p>
 			<?php if ( '' !== $teaser_url ) : ?>
 				<p>
 					<a class="wpxa-teaser-view-link" href="<?php echo esc_url( $teaser_url ); ?>" target="_blank" rel="noopener noreferrer">
-						<?php echo esc_html__( 'View teaser on X', 'wp-x-articles' ); ?>
+						<?php echo esc_html__( 'View teaser on X', 'x-articles-publisher' ); ?>
 					</a>
 				</p>
 			<?php endif; ?>
 			<p class="description wpxa-teaser-repost-note">
-				<?php echo esc_html__( 'Posting again requires confirmation.', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Posting again requires confirmation.', 'x-articles-publisher' ); ?>
 			</p>
 		<?php else : ?>
 			<p class="wpxa-status-line">
-				<strong><?php echo esc_html__( 'Teaser status', 'wp-x-articles' ); ?>:</strong>
-				<?php echo esc_html__( 'Not posted', 'wp-x-articles' ); ?>
+				<strong><?php echo esc_html__( 'Teaser status', 'x-articles-publisher' ); ?>:</strong>
+				<?php echo esc_html__( 'Not posted', 'x-articles-publisher' ); ?>
 			</p>
 		<?php endif; ?>
 		<p class="wpxa-classic-actions">
@@ -283,7 +283,7 @@ final class Editor {
 				data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
 				data-already-posted="<?php echo '' !== $teaser_id ? '1' : '0'; ?>"
 			>
-				<?php echo esc_html__( 'Post teaser to X', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Post teaser to X', 'x-articles-publisher' ); ?>
 			</button>
 			<a
 				class="button wpxa-teaser-intent"
@@ -291,7 +291,7 @@ final class Editor {
 				target="_blank"
 				rel="noopener noreferrer"
 			>
-				<?php echo esc_html__( 'Open in X', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Open in X', 'x-articles-publisher' ); ?>
 			</a>
 		</p>
 		<p class="wpxa-teaser-feedback" aria-live="polite"></p>
@@ -440,40 +440,40 @@ final class Editor {
 	 */
 	private function i18n(): array {
 		return array(
-			'panelTitle'         => __( 'X Articles', 'wp-x-articles' ),
-			'teaserPanelTitle'   => __( 'X Teaser', 'wp-x-articles' ),
-			'mode'               => __( 'Mode', 'wp-x-articles' ),
-			'inherit'            => __( 'Inherit default', 'wp-x-articles' ),
-			'publish'            => __( 'Publish', 'wp-x-articles' ),
-			'draft'              => __( 'Draft', 'wp-x-articles' ),
-			'skip'               => __( 'Skip', 'wp-x-articles' ),
-			'customTitle'        => __( 'Custom X title', 'wp-x-articles' ),
-			'status'             => __( 'Status', 'wp-x-articles' ),
-			'viewOnX'            => __( 'View on X', 'wp-x-articles' ),
-			'publishNow'         => __( 'Publish to X Articles now', 'wp-x-articles' ),
-			'createDraft'        => __( 'Create X Draft', 'wp-x-articles' ),
-			'publishDraft'       => __( 'Publish existing X draft', 'wp-x-articles' ),
-			'noSync'             => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'wp-x-articles' ),
-			'working'            => __( 'Working…', 'wp-x-articles' ),
-			'error'              => __( 'Request failed.', 'wp-x-articles' ),
-			'statusNone'         => __( 'Not sent', 'wp-x-articles' ),
-			'statusDraft'        => __( 'Draft created', 'wp-x-articles' ),
-			'statusPublished'    => __( 'Published', 'wp-x-articles' ),
-			'statusFailed'       => __( 'Failed', 'wp-x-articles' ),
-			'statusSkipped'      => __( 'Skipped', 'wp-x-articles' ),
-			'teaserDraftFirst'   => __( 'Draft-first: nothing posts until you click Post teaser to X.', 'wp-x-articles' ),
-			'teaserText'         => __( 'Teaser text', 'wp-x-articles' ),
-			'teaserCounter'      => __( 'characters (URLs count as 23)', 'wp-x-articles' ),
-			'attachImage'        => __( 'Attach featured image', 'wp-x-articles' ),
-			'postTeaser'         => __( 'Post teaser to X', 'wp-x-articles' ),
-			'openInX'            => __( 'Open in X', 'wp-x-articles' ),
-			'teaserStatus'       => __( 'Teaser status', 'wp-x-articles' ),
-			'teaserPosted'       => __( 'Posted', 'wp-x-articles' ),
-			'teaserNotPosted'    => __( 'Not posted', 'wp-x-articles' ),
-			'viewTeaser'         => __( 'View teaser on X', 'wp-x-articles' ),
-			'teaserConfirm'      => __( 'A teaser was already posted for this post. Post another teaser?', 'wp-x-articles' ),
-			'teaserRepostNote'   => __( 'Posting again requires confirmation.', 'wp-x-articles' ),
-			'teaserTooLong'      => __( 'Teaser exceeds the 280 character weighted limit.', 'wp-x-articles' ),
+			'panelTitle'         => __( 'X Articles Publisher', 'x-articles-publisher' ),
+			'teaserPanelTitle'   => __( 'X Teaser', 'x-articles-publisher' ),
+			'mode'               => __( 'Mode', 'x-articles-publisher' ),
+			'inherit'            => __( 'Inherit default', 'x-articles-publisher' ),
+			'publish'            => __( 'Publish', 'x-articles-publisher' ),
+			'draft'              => __( 'Draft', 'x-articles-publisher' ),
+			'skip'               => __( 'Skip', 'x-articles-publisher' ),
+			'customTitle'        => __( 'Custom X title', 'x-articles-publisher' ),
+			'status'             => __( 'Status', 'x-articles-publisher' ),
+			'viewOnX'            => __( 'View on X', 'x-articles-publisher' ),
+			'publishNow'         => __( 'Publish to X Articles now', 'x-articles-publisher' ),
+			'createDraft'        => __( 'Create X Draft', 'x-articles-publisher' ),
+			'publishDraft'       => __( 'Publish existing X draft', 'x-articles-publisher' ),
+			'noSync'             => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'x-articles-publisher' ),
+			'working'            => __( 'Working…', 'x-articles-publisher' ),
+			'error'              => __( 'Request failed.', 'x-articles-publisher' ),
+			'statusNone'         => __( 'Not sent', 'x-articles-publisher' ),
+			'statusDraft'        => __( 'Draft created', 'x-articles-publisher' ),
+			'statusPublished'    => __( 'Published', 'x-articles-publisher' ),
+			'statusFailed'       => __( 'Failed', 'x-articles-publisher' ),
+			'statusSkipped'      => __( 'Skipped', 'x-articles-publisher' ),
+			'teaserDraftFirst'   => __( 'Draft-first: nothing posts until you click Post teaser to X.', 'x-articles-publisher' ),
+			'teaserText'         => __( 'Teaser text', 'x-articles-publisher' ),
+			'teaserCounter'      => __( 'characters (URLs count as 23)', 'x-articles-publisher' ),
+			'attachImage'        => __( 'Attach featured image', 'x-articles-publisher' ),
+			'postTeaser'         => __( 'Post teaser to X', 'x-articles-publisher' ),
+			'openInX'            => __( 'Open in X', 'x-articles-publisher' ),
+			'teaserStatus'       => __( 'Teaser status', 'x-articles-publisher' ),
+			'teaserPosted'       => __( 'Posted', 'x-articles-publisher' ),
+			'teaserNotPosted'    => __( 'Not posted', 'x-articles-publisher' ),
+			'viewTeaser'         => __( 'View teaser on X', 'x-articles-publisher' ),
+			'teaserConfirm'      => __( 'A teaser was already posted for this post. Post another teaser?', 'x-articles-publisher' ),
+			'teaserRepostNote'   => __( 'Posting again requires confirmation.', 'x-articles-publisher' ),
+			'teaserTooLong'      => __( 'Teaser exceeds the 280 character weighted limit.', 'x-articles-publisher' ),
 		);
 	}
 
@@ -484,11 +484,11 @@ final class Editor {
 	 */
 	private function status_label( string $status ): string {
 		$map = array(
-			Meta::STATUS_DRAFT_CREATED => __( 'Draft created', 'wp-x-articles' ),
-			Meta::STATUS_PUBLISHED     => __( 'Published', 'wp-x-articles' ),
-			Meta::STATUS_FAILED        => __( 'Failed', 'wp-x-articles' ),
-			Meta::STATUS_SKIPPED       => __( 'Skipped', 'wp-x-articles' ),
+			Meta::STATUS_DRAFT_CREATED => __( 'Draft created', 'x-articles-publisher' ),
+			Meta::STATUS_PUBLISHED     => __( 'Published', 'x-articles-publisher' ),
+			Meta::STATUS_FAILED        => __( 'Failed', 'x-articles-publisher' ),
+			Meta::STATUS_SKIPPED       => __( 'Skipped', 'x-articles-publisher' ),
 		);
-		return $map[ $status ] ?? __( 'Not sent', 'wp-x-articles' );
+		return $map[ $status ] ?? __( 'Not sent', 'x-articles-publisher' );
 	}
 }

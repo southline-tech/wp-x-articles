@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       WP X Articles
+ * Plugin Name:       X Articles Publisher
  * Plugin URI:        https://github.com/southline-tech/wp-x-articles
  * Description:       Publish WordPress posts as native X Articles via the official X API v2.
  * Version:           1.1.0
@@ -10,7 +10,7 @@
  * Author URI:        https://github.com/southline-tech
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       wp-x-articles
+ * Text Domain:       x-articles-publisher
  * Domain Path:       /languages
  *
  * @package WPXA

@@ -161,20 +161,66 @@ final class CrosslinkTest extends TestCase {
 	}
 
 	public function test_block_registers_with_api_version_3(): void {
-		$captured = null;
+		$captured = array();
 		Functions\when( 'wp_register_script' )->justReturn( true );
 		Functions\when( 'wp_register_style' )->justReturn( true );
 		Functions\when( 'register_block_type' )->alias(
 			static function ( $name, $args = array() ) use ( &$captured ) {
-				$captured = array( $name, $args );
+				$captured[ $name ] = $args;
 				return true;
 			}
 		);
 
 		$this->crosslink()->register_block();
 
-		$this->assertIsArray( $captured );
-		$this->assertSame( Crosslink::BLOCK, $captured[0] );
-		$this->assertSame( 3, $captured[1]['api_version'] );
+		$this->assertArrayHasKey( Crosslink::BLOCK, $captured );
+		$this->assertSame( 3, $captured[ Crosslink::BLOCK ]['api_version'] );
+	}
+
+	public function test_current_and_legacy_blocks_register_and_render_crosslink(): void {
+		$captured = array();
+		Functions\when( 'wp_register_script' )->justReturn( true );
+		Functions\when( 'wp_register_style' )->justReturn( true );
+		Functions\when( 'register_block_type' )->alias(
+			static function ( $name, $args = array() ) use ( &$captured ) {
+				$captured[ $name ] = $args;
+				return true;
+			}
+		);
+
+		$crosslink = $this->crosslink();
+		$crosslink->register_block();
+
+		$this->assertArrayHasKey( Crosslink::BLOCK, $captured );
+		$this->assertArrayHasKey( Crosslink::BLOCK_LEGACY, $captured );
+		$this->assertSame( 'x-articles-publisher/read-on-x', Crosslink::BLOCK );
+		$this->assertSame( 'wp-x-articles/read-on-x', Crosslink::BLOCK_LEGACY );
+
+		$current = $captured[ Crosslink::BLOCK ];
+		$legacy  = $captured[ Crosslink::BLOCK_LEGACY ];
+
+		$this->assertSame( array( $crosslink, 'render_block' ), $current['render_callback'] );
+		$this->assertSame( array( $crosslink, 'render_block' ), $legacy['render_callback'] );
+		$this->assertSame( 3, $current['api_version'] );
+		$this->assertSame( 3, $legacy['api_version'] );
+		$this->assertArrayHasKey( 'supports', $legacy );
+		$this->assertFalse( $legacy['supports']['inserter'] );
+		$this->assertArrayNotHasKey( 'supports', $current );
+		$this->assertSame( 'wpxa-read-on-x-block', $current['editor_script'] );
+		$this->assertArrayNotHasKey( 'editor_script', $legacy );
+
+		$post = $this->make_post();
+		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_PUBLISHED );
+		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, 'https://x.com/i/article/legacy-compat' );
+		Functions\when( 'get_post' )->justReturn( $post );
+
+		$attrs = array( 'label' => 'Read on X' );
+		foreach ( array( Crosslink::BLOCK, Crosslink::BLOCK_LEGACY ) as $block_name ) {
+			$callback = $captured[ $block_name ]['render_callback'];
+			$html     = call_user_func( $callback, $attrs );
+			$this->assertStringContainsString( 'https://x.com/i/article/legacy-compat', $html, $block_name );
+			$this->assertStringContainsString( 'Read on X', $html, $block_name );
+			$this->assertStringContainsString( 'wpxa-crosslink', $html, $block_name );
+		}
 	}
 }

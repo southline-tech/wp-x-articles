@@ -38,7 +38,7 @@ final class Html_To_Draft_Js_Converter implements Converter_Interface {
 
 		$title = trim( wp_strip_all_tags( $title ) );
 		if ( '' === $title ) {
-			$title = __( 'Untitled', 'wp-x-articles' );
+			$title = __( 'Untitled', 'x-articles-publisher' );
 		}
 
 		$media = isset( $options['media_uploader'] ) && $options['media_uploader'] instanceof Media_Uploader
@@ -205,7 +205,7 @@ final class Html_To_Draft_Js_Converter implements Converter_Interface {
 			return;
 		}
 
-		$prefix = __( 'Originally published at ', 'wp-x-articles' );
+		$prefix = __( 'Originally published at ', 'x-articles-publisher' );
 		$text   = $prefix . $permalink;
 		$key    = $builder->add_entity( 'link', 'mutable', array( 'url' => $permalink ) );
 		$offset = Utf16::length( $prefix );

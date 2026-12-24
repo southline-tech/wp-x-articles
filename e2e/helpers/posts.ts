@@ -27,7 +27,7 @@ export async function createPost(
 		title: opts.title,
 		content:
 			opts.content ||
-			'<!-- wp:paragraph --><p>E2E body for WP X Articles.</p><!-- /wp:paragraph -->',
+			'<!-- wp:paragraph --><p>E2E body for X Articles Publisher.</p><!-- /wp:paragraph -->',
 		status: opts.status || 'draft',
 		type: opts.type || 'post',
 		date: opts.date || '',
@@ -82,7 +82,7 @@ export async function wpxaAction(
 }
 
 /**
- * Open Gutenberg editor for a post and reveal the X Articles sidebar panel.
+ * Open Gutenberg editor for a post and reveal the X Articles Publisher sidebar panel.
  */
 export async function openGutenbergSidebar( page: Page, postId: number ): Promise<void> {
 	await page.goto( `/wp-admin/post.php?post=${ postId }&action=edit&block-editor=1`, {
@@ -117,8 +117,8 @@ export async function openGutenbergSidebar( page: Page, postId: number ): Promis
 		}
 	}
 
-	// Open the X Articles panel if collapsed.
-	const panelToggle = page.locator( 'button' ).filter( { hasText: 'X Articles' } ).first();
+	// Open the X Articles Publisher panel if collapsed.
+	const panelToggle = page.locator( 'button' ).filter( { hasText: 'X Articles Publisher' } ).first();
 	await panelToggle.waitFor( { state: 'visible', timeout: 30_000 } );
 	for ( let attempt = 0; attempt < 3; attempt++ ) {
 		const publishBtn = page.getByRole( 'button', { name: 'Publish to X Articles now' } );

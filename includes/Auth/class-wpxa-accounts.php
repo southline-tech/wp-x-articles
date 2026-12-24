@@ -35,7 +35,7 @@ final class Accounts {
 				'username'   => $username,
 				'label'      => '' !== $username
 					? '@' . ltrim( $username, '@' )
-					: __( 'Connected X account', 'wp-x-articles' ),
+					: __( 'Connected X account', 'x-articles-publisher' ),
 				'is_default' => true,
 			);
 		}
@@ -105,7 +105,7 @@ final class Accounts {
 			if ( null === $matched ) {
 				return new \WP_Error(
 					'wpxa_unknown_account',
-					__( 'Unknown X account.', 'wp-x-articles' ),
+					__( 'Unknown X account.', 'x-articles-publisher' ),
 					array( 'status' => 400 )
 				);
 			}
@@ -127,7 +127,7 @@ final class Accounts {
 		if ( ! is_array( $resolved ) || '' === (string) ( $resolved['id'] ?? '' ) ) {
 			return new \WP_Error(
 				'wpxa_not_connected',
-				__( 'Not connected to X.', 'wp-x-articles' ),
+				__( 'Not connected to X.', 'x-articles-publisher' ),
 				array( 'status' => 401 )
 			);
 		}

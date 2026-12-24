@@ -115,7 +115,7 @@ final class Media_Uploader {
 	 */
 	public function upload_attachment( int $attachment_id, int $post_id = 0 ) {
 		if ( $attachment_id <= 0 ) {
-			return new \WP_Error( 'wpxa_media_invalid', __( 'Invalid attachment id.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_invalid', __( 'Invalid attachment id.', 'x-articles-publisher' ) );
 		}
 
 		$cached = $this->get_cached_media_id( $attachment_id, $post_id );
@@ -128,7 +128,7 @@ final class Media_Uploader {
 
 		$path = $this->attachment_file_path( $attachment_id );
 		if ( null === $path ) {
-			return new \WP_Error( 'wpxa_media_missing', __( 'Attachment file not found on disk.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_missing', __( 'Attachment file not found on disk.', 'x-articles-publisher' ) );
 		}
 
 		$mime = $this->detect_mime( $path, $attachment_id );
@@ -137,7 +137,7 @@ final class Media_Uploader {
 				'wpxa_media_unsupported',
 				sprintf(
 					/* translators: %s: MIME type */
-					__( 'Unsupported image type for X Articles: %s', 'wp-x-articles' ),
+					__( 'Unsupported image type for X Articles: %s', 'x-articles-publisher' ),
 					$mime
 				)
 			);
@@ -163,7 +163,7 @@ final class Media_Uploader {
 	 */
 	public function upload_file( string $file_path, string $media_category = self::MEDIA_CATEGORY, string $mime = '' ) {
 		if ( ! is_readable( $file_path ) ) {
-			return new \WP_Error( 'wpxa_media_unreadable', __( 'Media file is not readable.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_unreadable', __( 'Media file is not readable.', 'x-articles-publisher' ) );
 		}
 
 		if ( '' === $mime ) {
@@ -175,7 +175,7 @@ final class Media_Uploader {
 				'wpxa_media_unsupported',
 				sprintf(
 					/* translators: %s: MIME type */
-					__( 'Unsupported image type for X Articles: %s', 'wp-x-articles' ),
+					__( 'Unsupported image type for X Articles: %s', 'x-articles-publisher' ),
 					$mime
 				)
 			);
@@ -183,7 +183,7 @@ final class Media_Uploader {
 
 		$size = filesize( $file_path );
 		if ( false === $size ) {
-			return new \WP_Error( 'wpxa_media_size', __( 'Could not determine media file size.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_size', __( 'Could not determine media file size.', 'x-articles-publisher' ) );
 		}
 
 		$upload_path = $file_path;
@@ -224,7 +224,7 @@ final class Media_Uploader {
 	private function simple_upload( string $path, string $media_category, string $mime ) {
 		$binary = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		if ( false === $binary ) {
-			return new \WP_Error( 'wpxa_media_read', __( 'Could not read media file.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_read', __( 'Could not read media file.', 'x-articles-publisher' ) );
 		}
 
 		$boundary = '----wpxaBoundary' . wp_generate_password( 16, false, false );
@@ -291,12 +291,12 @@ final class Media_Uploader {
 
 		$media_id = $this->read_media_id_from_payload( $init );
 		if ( null === $media_id ) {
-			return new \WP_Error( 'wpxa_media_init', __( 'Media initialize did not return a media id.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_init', __( 'Media initialize did not return a media id.', 'x-articles-publisher' ) );
 		}
 
 		$handle = fopen( $path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		if ( false === $handle ) {
-			return new \WP_Error( 'wpxa_media_read', __( 'Could not read media file.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_read', __( 'Could not read media file.', 'x-articles-publisher' ) );
 		}
 
 		try {
@@ -388,7 +388,7 @@ final class Media_Uploader {
 				return true;
 			}
 			if ( 'failed' === $state ) {
-				return new \WP_Error( 'wpxa_media_processing', __( 'X media processing failed.', 'wp-x-articles' ) );
+				return new \WP_Error( 'wpxa_media_processing', __( 'X media processing failed.', 'x-articles-publisher' ) );
 			}
 
 			$check = $this->authorized_request(
@@ -507,7 +507,7 @@ final class Media_Uploader {
 
 		$tokens = $this->tokens->get();
 		if ( '' === $tokens['access_token'] ) {
-			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'x-articles-publisher' ) );
 		}
 
 		$settings = $this->settings->get();
@@ -534,7 +534,7 @@ final class Media_Uploader {
 			return $decoded;
 		}
 
-		$detail = __( 'X media upload failed.', 'wp-x-articles' );
+		$detail = __( 'X media upload failed.', 'x-articles-publisher' );
 		if ( isset( $decoded['detail'] ) && is_string( $decoded['detail'] ) ) {
 			$detail = $decoded['detail'];
 		} elseif ( isset( $decoded['title'] ) && is_string( $decoded['title'] ) ) {
@@ -561,7 +561,7 @@ final class Media_Uploader {
 	private function extract_media_id( array $payload, string $media_category ) {
 		$id = $this->read_media_id_from_payload( $payload );
 		if ( null === $id ) {
-			return new \WP_Error( 'wpxa_media_response', __( 'Media upload response missing media id.', 'wp-x-articles' ) );
+			return new \WP_Error( 'wpxa_media_response', __( 'Media upload response missing media id.', 'x-articles-publisher' ) );
 		}
 
 		return array(

@@ -165,12 +165,12 @@ final class Content_State_Builder {
 			if ( $this->markdown_weight + $weight > self::MARKDOWN_BUDGET ) {
 				$remaining = self::MARKDOWN_BUDGET - $this->markdown_weight;
 				if ( $remaining <= 0 ) {
-					$this->notices[] = __( 'Markdown content exceeded the 10,000 weighted limit and was truncated.', 'wp-x-articles' );
+					$this->notices[] = __( 'Markdown content exceeded the 10,000 weighted limit and was truncated.', 'x-articles-publisher' );
 					return -1;
 				}
 				$data['markdown'] = Utf16::substr( $md, 0, $remaining );
 				$weight           = $remaining;
-				$this->notices[]  = __( 'Markdown content exceeded the 10,000 weighted limit and was truncated.', 'wp-x-articles' );
+				$this->notices[]  = __( 'Markdown content exceeded the 10,000 weighted limit and was truncated.', 'x-articles-publisher' );
 			}
 			$this->markdown_weight += $weight;
 		}
