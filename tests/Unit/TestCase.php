@@ -260,6 +260,14 @@ abstract class TestCase extends PHPUnitTestCase {
 				return abs( (int) $value );
 			}
 		);
+		Functions\when( 'has_blocks' )->alias(
+			static function ( $content = '' ) {
+				return false !== strpos( (string) $content, '<!-- wp:' );
+			}
+		);
+		Functions\when( 'wpautop' )->returnArg( 1 );
+		Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post' );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
 	}
 
 	/**

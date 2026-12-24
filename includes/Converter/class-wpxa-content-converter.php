@@ -2,8 +2,9 @@
 /**
  * Contract for building an X Articles draft payload from a WP post.
  *
- * Issue #2 implements the full Gutenberg/HTML converter against this interface.
- * Issue #3 ships a plain-paragraph fallback so publishing stays self-contained.
+ * Publisher (Issue #3) depends on this surface. The production implementation
+ * wraps Issue #2's Html_To_Draft_Js_Converter; Plain_Paragraph_Converter is
+ * the last-resort fallback when that class is absent.
  *
  * @package WPXA
  */

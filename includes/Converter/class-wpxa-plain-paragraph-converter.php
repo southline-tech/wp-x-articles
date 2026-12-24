@@ -2,7 +2,7 @@
 /**
  * Minimal content_state converter (plain paragraphs only).
  *
- * Used when the full Issue #2 converter is not yet available on the branch.
+ * Last-resort fallback when Html_To_Draft_Js_Converter is unavailable.
  *
  * @package WPXA
  */

@@ -9,12 +9,13 @@ declare(strict_types=1);
 
 namespace WPXA\Tests\Unit\Publish;
 
+use Brain\Monkey\Functions;
 use WPXA\Admin\Settings;
 use WPXA\Api\Client;
 use WPXA\Auth\Crypto;
 use WPXA\Auth\Token_Store;
 use WPXA\Compat\Kh_Author_Suite;
-use WPXA\Converter\Plain_Paragraph_Converter;
+use WPXA\Converter\Converter_Resolver;
 use WPXA\Publish\Decision;
 use WPXA\Publish\Idempotency;
 use WPXA\Publish\Meta;
@@ -24,8 +25,28 @@ use WPXA\Tests\Unit\TestCase;
 
 /**
  * @covers \WPXA\Publish\Publisher
+ * @covers \WPXA\Converter\Html_Draft_Js_Adapter
  */
 final class PublisherTest extends TestCase {
+
+	/** @var string */
+	private string $tmp_dir = '';
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->tmp_dir = sys_get_temp_dir() . '/wpxa-pub-' . uniqid( '', true );
+		mkdir( $this->tmp_dir );
+	}
+
+	protected function tearDown(): void {
+		foreach ( glob( $this->tmp_dir . '/*' ) ?: array() as $file ) {
+			unlink( $file );
+		}
+		if ( is_dir( $this->tmp_dir ) ) {
+			rmdir( $this->tmp_dir );
+		}
+		parent::tearDown();
+	}
 
 	/**
 	 * @param array<string,mixed> $settings Settings overrides.
@@ -40,8 +61,17 @@ final class PublisherTest extends TestCase {
 			$settings
 		);
 
-		$transport = new RecordingTransport();
+		$transport          = new RecordingTransport();
 		$transport->handler = $handler ?? static function ( $method, $url ) {
+			if ( false !== strpos( $url, '/media/upload' ) ) {
+				static $n = 0;
+				++$n;
+				return array(
+					'status'  => 200,
+					'headers' => array(),
+					'body'    => wp_json_encode( array( 'data' => array( 'id' => 'media-' . $n ) ) ),
+				);
+			}
 			if ( false !== strpos( $url, '/articles/draft' ) ) {
 				return array(
 					'status'  => 201,
@@ -92,27 +122,211 @@ final class PublisherTest extends TestCase {
 			$client,
 			new Decision( $settings_obj, new Kh_Author_Suite( $settings_obj ) ),
 			new Idempotency(),
-			new Plain_Paragraph_Converter( $settings_obj ),
-			$tokens
+			Converter_Resolver::resolve( $client->media_uploader(), $settings_obj ),
+			$tokens,
+			$settings_obj
 		);
 
 		return array( $publisher, $transport );
+	}
+
+	private function draft_request( RecordingTransport $transport ): ?array {
+		foreach ( $transport->requests as $request ) {
+			if ( false !== strpos( (string) $request['url'], '/articles/draft' ) ) {
+				return $request;
+			}
+		}
+		return null;
+	}
+
+	private function make_png( string $name ): string {
+		$path = $this->tmp_dir . '/' . $name;
+		$png  = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true );
+		file_put_contents( $path, (string) $png ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		return $path;
 	}
 
 	public function test_draft_to_publish_creates_and_publishes(): void {
 		/** @var Publisher $publisher */
 		/** @var RecordingTransport $transport */
 		list( $publisher, $transport ) = $this->make_publisher();
-		$post = $this->make_post();
+		$post = $this->make_post(
+			array(
+				'post_content' => '<p>Hello <strong>world</strong></p>',
+			)
+		);
 
 		$publisher->on_transition_post_status( 'publish', 'draft', $post );
 
-		$this->assertCount( 2, $transport->requests );
+		$draft = $this->draft_request( $transport );
+		$this->assertNotNull( $draft );
+		$body = json_decode( (string) $draft['body'], true );
+		$this->assertSame( 'Test Post', $body['title'] );
+		$this->assertNotEmpty( $body['content_state']['blocks'] );
+		$this->assertArrayNotHasKey( 'notices', $body );
 		$this->assertSame( '999888777', Meta::get( (int) $post->ID, Meta::ARTICLE_ID ) );
 		$this->assertSame( '555', Meta::get( (int) $post->ID, Meta::POST_ID ) );
 		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
 		$this->assertSame( 'https://x.com/i/article/999888777', Meta::get( (int) $post->ID, Meta::ARTICLE_URL ) );
 		$this->assertNotSame( '', Meta::get( (int) $post->ID, Meta::PUBLISHED_AT ) );
+
+		$urls = array_column( $transport->requests, 'url' );
+		$this->assertTrue( $this->any_contains( $urls, '/articles/draft' ) );
+		$this->assertTrue( $this->any_contains( $urls, '/articles/999888777/publish' ) );
+	}
+
+	public function test_gutenberg_blocks_flow_through_html_converter(): void {
+		Functions\when( 'has_blocks' )->justReturn( true );
+		Functions\when( 'parse_blocks' )->justReturn(
+			array(
+				array(
+					'blockName'    => 'core/heading',
+					'attrs'        => array( 'level' => 1 ),
+					'innerBlocks'  => array(),
+					'innerHTML'    => '<h1>Hello heading</h1>',
+					'innerContent' => array( '<h1>Hello heading</h1>' ),
+				),
+				array(
+					'blockName'    => 'core/paragraph',
+					'attrs'        => array(),
+					'innerBlocks'  => array(),
+					'innerHTML'    => '<p>Body text</p>',
+					'innerContent' => array( '<p>Body text</p>' ),
+				),
+			)
+		);
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		list( $publisher, $transport ) = $this->make_publisher();
+		$post = $this->make_post(
+			array(
+				'post_content' => '<!-- wp:heading --><!-- wp:paragraph -->',
+			)
+		);
+
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+
+		$draft = $this->draft_request( $transport );
+		$this->assertNotNull( $draft );
+		$body   = json_decode( (string) $draft['body'], true );
+		$types  = array_column( $body['content_state']['blocks'], 'type' );
+		$texts  = array_column( $body['content_state']['blocks'], 'text' );
+		$this->assertContains( 'header-one', $types );
+		$this->assertContains( 'Hello heading', $texts );
+		$this->assertContains( 'Body text', $texts );
+	}
+
+	public function test_canonical_footer_respects_setting(): void {
+		Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post-1' );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		list( $publisher, $transport ) = $this->make_publisher( array( 'canonical_footer' => true ) );
+		$post = $this->make_post( array( 'post_content' => '<p>Hello world</p>' ) );
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+
+		$draft = $this->draft_request( $transport );
+		$body  = json_decode( (string) $draft['body'], true );
+		$texts = array_column( $body['content_state']['blocks'], 'text' );
+		$joined = implode( "\n", $texts );
+		$this->assertStringContainsString( 'Originally published at', $joined );
+		$this->assertStringContainsString( 'https://example.test/post-1', $joined );
+	}
+
+	public function test_canonical_footer_omitted_when_disabled(): void {
+		Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post-1' );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		list( $publisher, $transport ) = $this->make_publisher( array( 'canonical_footer' => false ) );
+		$post = $this->make_post( array( 'post_content' => '<p>Hello world</p>' ) );
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+
+		$draft  = $this->draft_request( $transport );
+		$body   = json_decode( (string) $draft['body'], true );
+		$joined = implode( "\n", array_column( $body['content_state']['blocks'], 'text' ) );
+		$this->assertStringNotContainsString( 'Originally published at', $joined );
+	}
+
+	public function test_featured_cover_and_inline_image_via_media_uploader(): void {
+		$cover_path  = $this->make_png( 'cover.png' );
+		$inline_path = $this->make_png( 'inline.png' );
+
+		Functions\when( 'get_attached_file' )->alias(
+			static function ( $id ) use ( $cover_path, $inline_path ) {
+				if ( 100 === (int) $id ) {
+					return $cover_path;
+				}
+				if ( 200 === (int) $id ) {
+					return $inline_path;
+				}
+				return false;
+			}
+		);
+		Functions\when( 'get_post_mime_type' )->justReturn( 'image/png' );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 100 );
+		Functions\when( 'has_blocks' )->justReturn( true );
+		Functions\when( 'parse_blocks' )->justReturn(
+			array(
+				array(
+					'blockName'    => 'core/image',
+					'attrs'        => array(
+						'id'      => 200,
+						'caption' => 'Caption text',
+					),
+					'innerBlocks'  => array(),
+					'innerHTML'    => '<figure><img src="https://example.com/inline.png"/><figcaption>Caption text</figcaption></figure>',
+					'innerContent' => array(),
+				),
+			)
+		);
+
+		list( $publisher, $transport ) = $this->make_publisher();
+		$post = $this->make_post(
+			array(
+				'post_content' => '<!-- wp:image -->',
+			)
+		);
+
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+
+		$media_urls = array();
+		foreach ( $transport->requests as $request ) {
+			if ( false !== strpos( (string) $request['url'], '/media/upload' ) ) {
+				$media_urls[] = $request['url'];
+			}
+		}
+		$this->assertCount( 2, $media_urls );
+
+		$draft = $this->draft_request( $transport );
+		$this->assertNotNull( $draft );
+		$body = json_decode( (string) $draft['body'], true );
+		$this->assertArrayHasKey( 'cover_media', $body );
+		$this->assertSame( 'tweet_image', $body['cover_media']['media_category'] );
+		$this->assertNotSame( '', $body['cover_media']['media_id'] );
+
+		$image = null;
+		foreach ( $body['content_state']['entities'] as $entity ) {
+			if ( 'image' === $entity['value']['type'] ) {
+				$image = $entity;
+				break;
+			}
+		}
+		$this->assertNotNull( $image );
+		$this->assertSame( 'Caption text', $image['value']['data']['caption'] );
+		$this->assertNotSame( '', $image['value']['data']['media_items'][0]['media_id'] );
+		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+	}
+
+	public function test_custom_x_title_is_sent_on_draft(): void {
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		list( $publisher, $transport ) = $this->make_publisher();
+		$post = $this->make_post( array( 'post_title' => 'WP Title', 'post_content' => '<p>Hi</p>' ) );
+		Meta::set( (int) $post->ID, Meta::TITLE, 'Custom X Title' );
+
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+
+		$draft = $this->draft_request( $transport );
+		$body  = json_decode( (string) $draft['body'], true );
+		$this->assertSame( 'Custom X Title', $body['title'] );
 	}
 
 	public function test_future_to_publish_triggers(): void {
@@ -121,7 +335,7 @@ final class PublisherTest extends TestCase {
 
 		$publisher->on_transition_post_status( 'publish', 'future', $post );
 
-		$this->assertCount( 2, $transport->requests );
+		$this->assertNotNull( $this->draft_request( $transport ) );
 		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
 	}
 
@@ -139,16 +353,16 @@ final class PublisherTest extends TestCase {
 		$post = $this->make_post();
 
 		$publisher->on_transition_post_status( 'publish', 'draft', $post );
-		$this->assertCount( 2, $transport->requests );
+		$after_first = count( $transport->requests );
+		$this->assertGreaterThanOrEqual( 2, $after_first );
 
-		// Simulate a later edit that somehow re-entered with draft→publish (should still guard via meta).
 		$publisher->on_transition_post_status( 'publish', 'draft', $post );
-		$this->assertCount( 2, $transport->requests );
+		$this->assertCount( $after_first, $transport->requests );
 		$manual = $publisher->manual_publish( (int) $post->ID );
 		$this->assertIsArray( $manual );
 		$this->assertTrue( ! empty( $manual['skipped'] ) );
 		$this->assertStringContainsString( 'do not sync to X yet', (string) $manual['message'] );
-		$this->assertCount( 2, $transport->requests );
+		$this->assertCount( $after_first, $transport->requests );
 	}
 
 	public function test_draft_mode_creates_draft_only(): void {
@@ -188,7 +402,8 @@ final class PublisherTest extends TestCase {
 		$publisher->on_transition_post_status( 'publish', 'draft', $post );
 
 		$this->assertIsArray( $seen_payload );
-		$this->assertSame( 'Filtered Title', json_decode( (string) $transport->requests[0]['body'], true )['title'] );
+		$draft = $this->draft_request( $transport );
+		$this->assertSame( 'Filtered Title', json_decode( (string) $draft['body'], true )['title'] );
 		$this->assertIsArray( $after );
 		$this->assertSame( (int) $post->ID, $after[0] );
 		$this->assertSame( '999888777', $after[1]['article_id'] );
@@ -231,5 +446,18 @@ final class PublisherTest extends TestCase {
 		$this->assertCount( 1, $transport->requests );
 		$this->assertStringContainsString( '/articles/424242/publish', $transport->requests[0]['url'] );
 		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+	}
+
+	/**
+	 * @param array<int,string> $haystacks Haystacks.
+	 * @param string            $needle    Needle.
+	 */
+	private function any_contains( array $haystacks, string $needle ): bool {
+		foreach ( $haystacks as $h ) {
+			if ( false !== strpos( (string) $h, $needle ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

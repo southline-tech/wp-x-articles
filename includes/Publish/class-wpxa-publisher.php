@@ -7,6 +7,7 @@
 
 namespace WPXA\Publish;
 
+use WPXA\Admin\Settings;
 use WPXA\Api\Client;
 use WPXA\Api\Wp_Http_Transport;
 use WPXA\Auth\OAuth;
@@ -59,24 +60,34 @@ final class Publisher {
 	private Token_Store $tokens;
 
 	/**
+	 * Settings.
+	 *
+	 * @var Settings
+	 */
+	private Settings $settings;
+
+	/**
 	 * @param Client|null             $client      API client.
 	 * @param Decision|null           $decision    Decision.
 	 * @param Idempotency|null        $idempotency Idempotency.
 	 * @param Content_Converter|null  $converter   Converter.
 	 * @param Token_Store|null        $tokens      Tokens.
+	 * @param Settings|null           $settings    Settings.
 	 */
 	public function __construct(
 		?Client $client = null,
 		?Decision $decision = null,
 		?Idempotency $idempotency = null,
 		?Content_Converter $converter = null,
-		?Token_Store $tokens = null
+		?Token_Store $tokens = null,
+		?Settings $settings = null
 	) {
 		$this->tokens      = $tokens ?? new Token_Store();
-		$this->client      = $client ?? new Client( new Wp_Http_Transport(), $this->tokens, new OAuth() );
-		$this->decision    = $decision ?? new Decision();
+		$this->settings    = $settings ?? new Settings();
+		$this->client      = $client ?? new Client( new Wp_Http_Transport(), $this->tokens, new OAuth(), $this->settings );
+		$this->decision    = $decision ?? new Decision( $this->settings );
 		$this->idempotency = $idempotency ?? new Idempotency();
-		$this->converter   = $converter ?? Converter_Resolver::resolve();
+		$this->converter   = $converter ?? Converter_Resolver::resolve( $this->client->media_uploader(), $this->settings );
 	}
 
 	/**

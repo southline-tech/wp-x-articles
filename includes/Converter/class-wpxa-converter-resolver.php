@@ -2,12 +2,16 @@
 /**
  * Resolves the active content converter implementation.
  *
- * Prefers Issue #2's full converter when present; otherwise the plain fallback.
+ * Prefers Issue #2's Html_To_Draft_Js_Converter (via adapter); otherwise the
+ * plain-paragraph fallback.
  *
  * @package WPXA
  */
 
 namespace WPXA\Converter;
+
+use WPXA\Admin\Settings;
+use WPXA\Api\Media_Uploader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -19,24 +23,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Converter_Resolver {
 
 	/**
-	 * Candidate FQCNs from Issue #2 (checked in order when they implement Content_Converter).
-	 *
-	 * @var string[]
-	 */
-	private const CANDIDATES = array(
-		'\\WPXA\\Converter\\Html_To_Draft_Js_Converter',
-		'\\WPXA\\Converter\\Post_Converter',
-		'\\WPXA\\Converter\\Content_State_Converter',
-	);
-
-	/**
 	 * Resolve a converter.
 	 *
+	 * @param Media_Uploader|null $media    Uploader for cover/inline images.
+	 * @param Settings|null       $settings Settings.
 	 * @return Content_Converter
 	 */
-	public static function resolve(): Content_Converter {
+	public static function resolve( ?Media_Uploader $media = null, ?Settings $settings = null ): Content_Converter {
 		/**
-		 * Allow tests or Issue #2 to inject a converter instance.
+		 * Allow tests to inject a converter instance.
 		 *
 		 * @param Content_Converter|null $converter Converter or null.
 		 */
@@ -45,16 +40,13 @@ final class Converter_Resolver {
 			return $injected;
 		}
 
-		foreach ( self::CANDIDATES as $class ) {
-			if ( ! class_exists( $class ) ) {
-				continue;
-			}
-			$instance = new $class();
-			if ( $instance instanceof Content_Converter ) {
-				return $instance;
+		if ( class_exists( Html_To_Draft_Js_Converter::class ) ) {
+			$inner = new Html_To_Draft_Js_Converter();
+			if ( $inner instanceof Converter_Interface ) {
+				return new Html_Draft_Js_Adapter( $inner, $media, $settings ?? new Settings() );
 			}
 		}
 
-		return new Plain_Paragraph_Converter();
+		return new Plain_Paragraph_Converter( $settings );
 	}
 }

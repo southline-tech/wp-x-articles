@@ -1,6 +1,6 @@
 <?php
 /**
- * Fallback converter tests.
+ * Fallback converter and resolver tests.
  *
  * @package WPXA
  */
@@ -12,6 +12,7 @@ namespace WPXA\Tests\Unit\Converter;
 use WPXA\Admin\Settings;
 use WPXA\Auth\Crypto;
 use WPXA\Converter\Converter_Resolver;
+use WPXA\Converter\Html_Draft_Js_Adapter;
 use WPXA\Converter\Plain_Paragraph_Converter;
 use WPXA\Publish\Meta;
 use WPXA\Tests\Unit\TestCase;
@@ -19,6 +20,7 @@ use WPXA\Tests\Unit\TestCase;
 /**
  * @covers \WPXA\Converter\Plain_Paragraph_Converter
  * @covers \WPXA\Converter\Converter_Resolver
+ * @covers \WPXA\Converter\Html_Draft_Js_Adapter
  */
 final class PlainParagraphConverterTest extends TestCase {
 
@@ -47,9 +49,9 @@ final class PlainParagraphConverterTest extends TestCase {
 		$this->assertSame( 'X Title', $payload['title'] );
 	}
 
-	public function test_resolver_returns_plain_fallback_by_default(): void {
+	public function test_resolver_returns_html_draft_js_adapter_when_issue2_present(): void {
 		$converter = Converter_Resolver::resolve();
-		$this->assertInstanceOf( Plain_Paragraph_Converter::class, $converter );
+		$this->assertInstanceOf( Html_Draft_Js_Adapter::class, $converter );
 	}
 
 	public function test_resolver_honors_filter_injection(): void {
