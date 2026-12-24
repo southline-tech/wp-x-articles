@@ -314,6 +314,10 @@ final class Settings {
 				}
 			}
 		}
+		// Free panels stay visible together so credentials + publishing remain actionable
+		// (and E2E can reach #wpxa_default_mode). Only hide them when a Pro-only tab is active.
+		$core_tabs      = array( 'connection', 'publishing' );
+		$show_core_panels = in_array( $active, $core_tabs, true ) || empty( $tabs[ $active ] );
 		?>
 		<div class="wrap wpxa-settings">
 			<h1><?php echo esc_html__( 'WP X Articles', 'wp-x-articles' ); ?></h1>
@@ -341,7 +345,7 @@ final class Settings {
 				<?php settings_fields( 'wpxa_settings_group' ); ?>
 				<input type="hidden" name="wpxa_active_tab" value="<?php echo esc_attr( $active ); ?>" />
 
-				<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo 'connection' === $active ? '' : 'hidden'; ?>>
+				<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo $show_core_panels ? '' : 'hidden'; ?>>
 				<h2><?php echo esc_html__( 'X Developer App', 'wp-x-articles' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -390,7 +394,7 @@ final class Settings {
 				</table>
 				</div>
 
-				<div class="wpxa-settings-panel<?php echo 'publishing' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="publishing" <?php echo 'publishing' === $active ? '' : 'hidden'; ?>>
+				<div class="wpxa-settings-panel<?php echo 'publishing' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="publishing" <?php echo $show_core_panels ? '' : 'hidden'; ?>>
 				<h2><?php echo esc_html__( 'Publishing', 'wp-x-articles' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -502,7 +506,7 @@ final class Settings {
 				<?php submit_button( __( 'Save settings', 'wp-x-articles' ) ); ?>
 			</form>
 
-			<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo 'connection' === $active ? '' : 'hidden'; ?>>
+			<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo $show_core_panels ? '' : 'hidden'; ?>>
 			<hr />
 
 			<h2><?php echo esc_html__( 'Connection', 'wp-x-articles' ); ?></h2>
