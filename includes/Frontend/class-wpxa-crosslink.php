@@ -179,7 +179,9 @@ final class Crosslink {
 	}
 
 	/**
-	 * Build the cross-link HTML when enabled and an article URL exists.
+	 * Build the cross-link HTML when enabled and a published article URL exists.
+	 *
+	 * Never exposes draft compose/edit URLs on the public frontend.
 	 *
 	 * @param \WP_Post $post  Post.
 	 * @param string   $label Optional label override.
@@ -187,6 +189,11 @@ final class Crosslink {
 	public function render( \WP_Post $post, string $label = '' ): string {
 		$settings = $this->settings->get();
 		if ( empty( $settings['crosslink_enabled'] ) ) {
+			return '';
+		}
+
+		// Public cross-links only for published articles (not draft_created / failed / skipped).
+		if ( Meta::STATUS_PUBLISHED !== Meta::get( (int) $post->ID, Meta::STATUS ) ) {
 			return '';
 		}
 

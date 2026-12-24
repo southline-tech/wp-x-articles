@@ -375,6 +375,10 @@ final class PublisherTest extends TestCase {
 		$this->assertStringContainsString( '/articles/draft', $transport->requests[0]['url'] );
 		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
 		$this->assertSame( '', Meta::get( (int) $post->ID, Meta::POST_ID ) );
+		$this->assertSame(
+			'https://x.com/compose/articles/edit/999888777',
+			Meta::get( (int) $post->ID, Meta::ARTICLE_URL )
+		);
 	}
 
 	public function test_before_draft_payload_and_after_publish_hooks_fire(): void {
@@ -439,6 +443,7 @@ final class PublisherTest extends TestCase {
 		$post = $this->make_post();
 		Meta::set( (int) $post->ID, Meta::ARTICLE_ID, '424242' );
 		Meta::set( (int) $post->ID, Meta::STATUS, Meta::STATUS_DRAFT_CREATED );
+		Meta::set( (int) $post->ID, Meta::ARTICLE_URL, Meta::draft_url( '424242' ) );
 
 		$result = $publisher->manual_publish_existing_draft( (int) $post->ID );
 		$this->assertIsArray( $result );
@@ -446,6 +451,8 @@ final class PublisherTest extends TestCase {
 		$this->assertCount( 1, $transport->requests );
 		$this->assertStringContainsString( '/articles/424242/publish', $transport->requests[0]['url'] );
 		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+		$this->assertSame( 'https://x.com/i/article/424242', Meta::get( (int) $post->ID, Meta::ARTICLE_URL ) );
+		$this->assertSame( 'https://x.com/i/article/424242', $result['article_url'] );
 	}
 
 	/**
