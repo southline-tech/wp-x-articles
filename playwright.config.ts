@@ -36,7 +36,9 @@ export default defineConfig( {
 	],
 	webServer: {
 		command: 'node playground/wp-server.mjs',
-		url: baseURL,
+		// Prefer /wp-login.php (200) over `/` — WP 7.x can 302-loop the homepage,
+		// which leaves Playwright waiting on the webServer health check indefinitely.
+		url: `${ baseURL.replace( /\/$/, '' ) }/wp-login.php`,
 		reuseExistingServer: ! process.env.CI,
 		timeout: 300_000,
 		stdout: 'pipe',

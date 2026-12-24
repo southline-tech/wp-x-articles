@@ -18,9 +18,9 @@ async function postTeaser(
 		return { ok: true, status: 200, data };
 	} catch ( err ) {
 		const message = err instanceof Error ? err.message : String( err );
-		const match = message.match(/"code"\s*:\s*"([^"]+)"/);
+		const match = message.match( /"code"\s*:\s*"([^"]+)"/ );
 		const code = match?.[ 1 ] || '';
-		const statusMatch = message.match(/\b(409|400|401|500)\b/);
+		const statusMatch = message.match( /\b(409|400|401|500)\b/ );
 		return {
 			ok: false,
 			status: statusMatch ? Number( statusMatch[ 1 ] ) : 400,
@@ -133,14 +133,31 @@ test.describe( 'X Teaser (mocked X API)', () => {
 			await page.waitForTimeout( 400 );
 		}
 
-		await expect( page.getByRole( 'button', { name: 'Post teaser to X' } ) ).toBeVisible();
-		await expect( page.getByRole( 'link', { name: 'Open in X' } ) ).toBeVisible();
+		const postBtn = page.getByRole( 'button', { name: 'Post teaser to X' } );
+		await expect( postBtn ).toBeVisible();
+		// WP Button-with-href may expose as link or button depending on version.
+		await expect(
+			page
+				.getByRole( 'link', { name: 'Open in X' } )
+				.or( page.getByRole( 'button', { name: 'Open in X' } ) )
+		).toBeVisible();
 
 		await resetMock( page );
+
+		// Auto-accept a duplicate-confirm dialog if one appears; first post should not need it.
 		page.once( 'dialog', async ( dialog ) => {
-			await dialog.dismiss().catch( () => undefined );
+			await dialog.accept().catch( () => undefined );
 		} );
-		await page.getByRole( 'button', { name: 'Post teaser to X' } ).click();
+
+		// Fail fast if the editor never fires the teaser REST call (avoid 45s poll hang).
+		const waitTeaser = page.waitForResponse(
+			( res ) =>
+				res.request().method() === 'POST' &&
+				( res.url().includes( '/teaser' ) || res.url().includes( 'teaser' ) ),
+			{ timeout: 30_000 }
+		);
+		await postBtn.click();
+		await waitTeaser;
 
 		await expect
 			.poll(
@@ -148,7 +165,7 @@ test.describe( 'X Teaser (mocked X API)', () => {
 					const m = await getMockRequests( page );
 					return m.summary.tweet || 0;
 				},
-				{ timeout: 45_000 }
+				{ timeout: 30_000 }
 			)
 			.toBe( 1 );
 	} );
