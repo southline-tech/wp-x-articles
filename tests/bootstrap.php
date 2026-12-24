@@ -87,3 +87,40 @@ if ( ! function_exists( 'is_wp_error' ) ) {
 		return $thing instanceof WP_Error;
 	}
 }
+
+if ( ! class_exists( 'WP_Post', false ) ) {
+	/**
+	 * Lightweight WP_Post stand-in for unit tests.
+	 */
+	class WP_Post {
+		/** @var int */
+		public $ID = 0;
+		/** @var string */
+		public $post_title = '';
+		/** @var string */
+		public $post_content = '';
+		/** @var string */
+		public $post_excerpt = '';
+		/** @var string */
+		public $post_status = 'draft';
+		/** @var string */
+		public $post_type = 'post';
+		/** @var int */
+		public $post_parent = 0;
+
+		/**
+		 * @param object|array<string,mixed>|null $data Data.
+		 */
+		public function __construct( $data = null ) {
+			if ( is_object( $data ) ) {
+				foreach ( get_object_vars( $data ) as $key => $value ) {
+					$this->$key = $value;
+				}
+			} elseif ( is_array( $data ) ) {
+				foreach ( $data as $key => $value ) {
+					$this->$key = $value;
+				}
+			}
+		}
+	}
+}

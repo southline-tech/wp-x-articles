@@ -1,0 +1,34 @@
+.wpxa-editor-panel .wpxa-editor-actions,
+.wpxa-classic-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+	margin-top: 0.75em;
+}
+
+.wpxa-status-badge {
+	display: inline-block;
+	font-weight: 600;
+}
+
+.wpxa-status-badge--published {
+	color: #007017;
+}
+
+.wpxa-status-badge--draft_created {
+	color: #2271b1;
+}
+
+.wpxa-status-badge--failed {
+	color: #b32d2e;
+}
+
+.wpxa-status-badge--skipped,
+.wpxa-status-badge--none {
+	color: #646970;
+}
+
+.wpxa-classic-feedback {
+	min-height: 1.2em;
+	margin-top: 0.5em;
+}

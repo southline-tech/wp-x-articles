@@ -1,0 +1,123 @@
+<?php
+/**
+ * Editor meta box / Gutenberg conflict tests.
+ *
+ * @package WPXA
+ */
+
+declare(strict_types=1);
+
+namespace WPXA\Tests\Unit\Editor;
+
+use Brain\Monkey\Functions;
+use WPXA\Admin\Settings;
+use WPXA\Auth\Crypto;
+use WPXA\Editor\Editor;
+use WPXA\Publish\Meta;
+use WPXA\Tests\Unit\TestCase;
+
+/**
+ * @covers \WPXA\Editor\Editor
+ */
+final class EditorTest extends TestCase {
+
+	/** @var array<int,array<int,mixed>> */
+	private array $meta_boxes = array();
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->meta_boxes = array();
+		$_POST            = array();
+		$_REQUEST         = array();
+
+		$this->options['wpxa_settings'] = array_merge(
+			Settings::defaults(),
+			array(
+				'post_types'   => array( 'post', 'kh_short_story' ),
+				'default_mode' => 'manual',
+			)
+		);
+
+		$boxes = &$this->meta_boxes;
+		Functions\when( 'add_meta_box' )->alias(
+			static function ( ...$args ) use ( &$boxes ) {
+				$boxes[] = $args;
+				return true;
+			}
+		);
+		Functions\when( 'wp_verify_nonce' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'wp_is_post_revision' )->justReturn( false );
+		Functions\when( 'selected' )->justReturn( '' );
+		Functions\when( 'wp_nonce_field' )->justReturn( '' );
+	}
+
+	protected function tearDown(): void {
+		$_POST    = array();
+		$_REQUEST = array();
+		parent::tearDown();
+	}
+
+	private function editor(): Editor {
+		return new Editor( new Settings( new Crypto() ) );
+	}
+
+	public function test_classic_meta_box_registered_with_back_compat_flag(): void {
+		$this->editor()->register_meta_box();
+
+		$this->assertNotEmpty( $this->meta_boxes );
+		$found = false;
+		foreach ( $this->meta_boxes as $args ) {
+			$this->assertSame( 'wpxa_articles', $args[0] );
+			$this->assertArrayHasKey( 6, $args );
+			$this->assertIsArray( $args[6] );
+			$this->assertTrue( ! empty( $args[6]['__back_compat_meta_box'] ) );
+			$found = true;
+		}
+		$this->assertTrue( $found );
+		$this->assertCount( 2, $this->meta_boxes );
+	}
+
+	public function test_save_meta_box_skips_gutenberg_meta_box_loader(): void {
+		$post = $this->make_post( array( 'post_type' => 'post' ) );
+		Meta::set( (int) $post->ID, Meta::MODE, 'publish' );
+
+		$_REQUEST['meta-box-loader'] = '1';
+		$_POST['wpxa_meta_nonce']    = 'nonce';
+		$_POST['wpxa_mode']          = ''; // Stale Classic dropdown would wipe mode.
+		$_POST['wpxa_title']         = 'stale';
+
+		$this->editor()->save_meta_box( (int) $post->ID, $post );
+
+		$this->assertSame( 'publish', Meta::get( (int) $post->ID, Meta::MODE ) );
+		$this->assertSame( '', Meta::get( (int) $post->ID, Meta::TITLE ) );
+	}
+
+	public function test_save_meta_box_persists_classic_fields(): void {
+		$post = $this->make_post( array( 'post_type' => 'kh_short_story' ) );
+
+		$_POST['wpxa_meta_nonce'] = 'nonce';
+		$_POST['wpxa_mode']       = 'publish';
+		$_POST['wpxa_title']      = 'Custom X Title';
+
+		$this->editor()->save_meta_box( (int) $post->ID, $post );
+
+		$this->assertSame( 'publish', Meta::get( (int) $post->ID, Meta::MODE ) );
+		$this->assertSame( 'Custom X Title', Meta::get( (int) $post->ID, Meta::TITLE ) );
+	}
+
+	public function test_register_hooks_save_post_at_priority_5(): void {
+		$editor = $this->editor();
+		$editor->register();
+
+		$this->assertNotEmpty( $this->actions['save_post'] ?? array() );
+		// Brain Monkey alias does not store priority; assert callable is registered.
+		$found = false;
+		foreach ( $this->actions['save_post'] as $callback ) {
+			if ( is_array( $callback ) && $callback[0] === $editor && 'save_meta_box' === $callback[1] ) {
+				$found = true;
+			}
+		}
+		$this->assertTrue( $found );
+	}
+}

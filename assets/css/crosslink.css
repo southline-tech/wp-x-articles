@@ -1,0 +1,65 @@
+.wpxa-crosslink {
+	--wpxa-bg: var(--theme-palette-color-8, var(--wp--preset--color--background, transparent));
+	--wpxa-fg: var(--theme-text, var(--wp--preset--color--foreground, currentColor));
+	--wpxa-border: var(--theme-border-color, color-mix(in srgb, currentColor 22%, transparent));
+	--wpxa-accent: var(--theme-link, var(--wp--preset--color--primary, currentColor));
+
+	margin: 1.5em 0;
+	padding: 0.85em 1em;
+	border: 1px solid var(--wpxa-border);
+	border-left-width: 3px;
+	border-left-color: var(--wpxa-accent);
+	background: var(--wpxa-bg);
+	color: var(--wpxa-fg);
+}
+
+.wpxa-crosslink__link {
+	color: var(--wpxa-accent);
+	text-decoration: underline;
+	text-underline-offset: 0.12em;
+}
+
+.wpxa-crosslink__link:hover,
+.wpxa-crosslink__link:focus-visible {
+	text-decoration-thickness: 2px;
+}
+
+.wpxa-crosslink__link:focus-visible {
+	outline: 2px solid var(--wpxa-accent);
+	outline-offset: 3px;
+}
+
+/* KH Author Suite dark Blocksy palette */
+body.kh-dark-blocksy .wpxa-crosslink {
+	--wpxa-bg: #0f1115;
+	--wpxa-fg: #d5d9e2;
+	--wpxa-border: #2a2f3a;
+	--wpxa-accent: #f08a8a;
+}
+
+/* KH e-reader themes */
+.kh-ereader[data-theme="dark"] .wpxa-crosslink,
+.kh-ereader[data-theme="dark"] .wpxa-crosslink {
+	--wpxa-bg: #0f1115;
+	--wpxa-fg: #d5d9e2;
+	--wpxa-border: #2a2f3a;
+	--wpxa-accent: #f08a8a;
+}
+
+.kh-ereader[data-theme="sepia"] .wpxa-crosslink {
+	--wpxa-bg: #f4ecd8;
+	--wpxa-fg: #3b2f2f;
+	--wpxa-border: #d4c4a8;
+	--wpxa-accent: #8a4b3b;
+}
+
+.kh-ereader[data-theme="light"] .wpxa-crosslink {
+	--wpxa-bg: #ffffff;
+	--wpxa-fg: #1a1a1a;
+	--wpxa-border: #d0d0d0;
+	--wpxa-accent: #0b57d0;
+}
+
+.wpxa-crosslink--editor {
+	opacity: 0.85;
+}

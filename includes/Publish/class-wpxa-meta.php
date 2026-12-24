@@ -1,0 +1,177 @@
+<?php
+/**
+ * Post meta keys and registration for X Articles publishing state.
+ *
+ * @package WPXA
+ */
+
+namespace WPXA\Publish;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Meta key constants and register_post_meta helpers.
+ */
+final class Meta {
+
+	public const MODE         = '_wpxa_mode';
+	public const TITLE        = '_wpxa_title';
+	public const ARTICLE_ID   = '_wpxa_article_id';
+	public const POST_ID      = '_wpxa_post_id';
+	public const ARTICLE_URL  = '_wpxa_article_url';
+	public const PUBLISHED_AT = '_wpxa_published_at';
+	public const STATUS       = '_wpxa_status';
+	public const LAST_ERROR   = '_wpxa_last_error';
+	public const LOCK         = '_wpxa_lock';
+
+	public const STATUS_DRAFT_CREATED = 'draft_created';
+	public const STATUS_PUBLISHED     = 'published';
+	public const STATUS_FAILED        = 'failed';
+	public const STATUS_SKIPPED       = 'skipped';
+
+	public const MODES = array( '', 'publish', 'draft', 'skip' );
+
+	/**
+	 * Register post meta for enabled (and potentially enabled) public types.
+	 */
+	public static function register(): void {
+		$types = get_post_types( array( 'public' => true ), 'names' );
+		foreach ( (array) $types as $type ) {
+			self::register_for_type( (string) $type );
+		}
+	}
+
+	/**
+	 * Register meta for one post type.
+	 *
+	 * @param string $post_type Post type.
+	 */
+	public static function register_for_type( string $post_type ): void {
+		$editable = array(
+			self::MODE  => array(
+				'type'              => 'string',
+				'description'       => 'Per-post X Articles mode override.',
+				'single'            => true,
+				'default'           => '',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_mode' ),
+				'show_in_rest'      => true,
+				'auth_callback'     => array( __CLASS__, 'auth_edit_post' ),
+			),
+			self::TITLE => array(
+				'type'              => 'string',
+				'description'       => 'Custom X Article title.',
+				'single'            => true,
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+				'show_in_rest'      => true,
+				'auth_callback'     => array( __CLASS__, 'auth_edit_post' ),
+			),
+		);
+
+		$readonly = array(
+			self::ARTICLE_ID   => 'string',
+			self::POST_ID      => 'string',
+			self::ARTICLE_URL  => 'string',
+			self::PUBLISHED_AT => 'string',
+			self::STATUS       => 'string',
+			self::LAST_ERROR   => 'string',
+		);
+
+		foreach ( $editable as $key => $args ) {
+			register_post_meta( $post_type, $key, $args );
+		}
+
+		foreach ( $readonly as $key => $type ) {
+			register_post_meta(
+				$post_type,
+				$key,
+				array(
+					'type'          => $type,
+					'single'        => true,
+					'default'       => '',
+					'show_in_rest'  => true,
+					'auth_callback' => array( __CLASS__, 'auth_read_only' ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Sanitize per-post mode.
+	 *
+	 * @param mixed $value Raw.
+	 */
+	public static function sanitize_mode( $value ): string {
+		$mode = sanitize_key( (string) $value );
+		return in_array( $mode, self::MODES, true ) ? $mode : '';
+	}
+
+	/**
+	 * Auth: editors of the post may read/write editable meta.
+	 *
+	 * @param bool   $allowed  Default.
+	 * @param string $meta_key Meta key.
+	 * @param int    $post_id  Post ID.
+	 */
+	public static function auth_edit_post( $allowed, $meta_key, $post_id ): bool {
+		return current_user_can( 'edit_post', (int) $post_id );
+	}
+
+	/**
+	 * Auth: readable in REST for editors; never writable via REST.
+	 *
+	 * @param bool   $allowed  Default.
+	 * @param string $meta_key Meta key.
+	 * @param int    $post_id  Post ID.
+	 * @param int    $user_id  User.
+	 * @param string $cap      Capability being checked (get_post_metadata vs update).
+	 * @param array  $caps     Caps.
+	 */
+	public static function auth_read_only( $allowed, $meta_key, $post_id, $user_id = 0, $cap = '', $caps = array() ): bool {
+		if ( 'update_post_meta' === $cap || 'delete_post_meta' === $cap || 'add_post_meta' === $cap ) {
+			return false;
+		}
+		return current_user_can( 'edit_post', (int) $post_id );
+	}
+
+	/**
+	 * Read a string meta value.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 */
+	public static function get( int $post_id, string $key ): string {
+		$value = get_post_meta( $post_id, $key, true );
+		return is_string( $value ) ? $value : ( is_scalar( $value ) ? (string) $value : '' );
+	}
+
+	/**
+	 * Update string meta.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @param string $value   Value.
+	 */
+	public static function set( int $post_id, string $key, string $value ): void {
+		update_post_meta( $post_id, $key, $value );
+	}
+
+	/**
+	 * Build article URL for an id.
+	 *
+	 * @param string $article_id Article id.
+	 * @param string $seed_post  Optional seed post id.
+	 * @param string $username   Optional @username without @.
+	 */
+	public static function article_url( string $article_id, string $seed_post = '', string $username = '' ): string {
+		if ( '' !== $article_id && preg_match( '/^[0-9]{1,19}$/', $article_id ) ) {
+			return 'https://x.com/i/article/' . $article_id;
+		}
+		if ( '' !== $seed_post && '' !== $username ) {
+			return 'https://x.com/' . rawurlencode( ltrim( $username, '@' ) ) . '/status/' . rawurlencode( $seed_post );
+		}
+		return '';
+	}
+}
