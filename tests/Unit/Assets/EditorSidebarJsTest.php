@@ -76,4 +76,13 @@ final class EditorSidebarJsTest extends TestCase {
 		$this->assertIsString( $src );
 		$this->assertMatchesRegularExpression( '/apiVersion\s*:\s*3/', $src );
 	}
+
+	public function test_only_renders_safe_x_urls(): void {
+		$src = $this->sidebar_source();
+		$this->assertStringContainsString( 'function isSafeXUrl( url )', $src );
+		$this->assertStringContainsString( "url.indexOf( 'https://x.com/' ) === 0", $src );
+		$this->assertStringContainsString( "url.indexOf( 'https://twitter.com/' ) === 0", $src );
+		$this->assertStringContainsString( 'articleUrl && isSafeXUrl( articleUrl )', $src );
+		$this->assertStringContainsString( 'teaserUrl && isSafeXUrl( teaserUrl )', $src );
+	}
 }

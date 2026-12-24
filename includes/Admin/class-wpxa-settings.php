@@ -26,6 +26,11 @@ final class Settings {
 	public const MODES = array( 'publish', 'draft', 'manual' );
 
 	/**
+	 * Official X API host. Custom bases require WPXA_ALLOW_CUSTOM_API_BASE.
+	 */
+	public const OFFICIAL_API_BASE = 'https://api.x.com';
+
+	/**
 	 * Crypto for client_secret.
 	 *
 	 * @var Crypto
@@ -54,8 +59,55 @@ final class Settings {
 			'crosslink_enabled'     => false,
 			'crosslink_auto_append' => false,
 			'kh_publish_toc_parents'=> false,
-			'api_base'              => 'https://api.x.com',
+			'api_base'              => self::OFFICIAL_API_BASE,
 		);
+	}
+
+	/**
+	 * Whether non-official api_base values are permitted (tests / local mocks).
+	 */
+	public static function allow_custom_api_base(): bool {
+		if ( defined( 'WPXA_ALLOW_CUSTOM_API_BASE' ) && WPXA_ALLOW_CUSTOM_API_BASE ) {
+			return true;
+		}
+
+		/**
+		 * Filter whether a custom api_base is allowed.
+		 *
+		 * Prefer defining WPXA_ALLOW_CUSTOM_API_BASE in wp-config / mu-plugins.
+		 *
+		 * @param bool $allow Whether custom bases are allowed.
+		 */
+		return (bool) apply_filters( 'wpxa_allow_custom_api_base', false );
+	}
+
+	/**
+	 * Normalize and allowlist an API base URL.
+	 *
+	 * @param string $base Candidate base URL.
+	 */
+	public static function normalize_api_base( string $base ): string {
+		$base = untrailingslashit( esc_url_raw( $base ) );
+		if ( '' === $base ) {
+			return self::OFFICIAL_API_BASE;
+		}
+		if ( self::OFFICIAL_API_BASE === $base ) {
+			return $base;
+		}
+		if ( self::allow_custom_api_base() ) {
+			return $base;
+		}
+		return self::OFFICIAL_API_BASE;
+	}
+
+	/**
+	 * Resolve the effective API base (settings → filter → allowlist).
+	 *
+	 * @param string $from_settings Stored / default api_base.
+	 */
+	public static function resolve_api_base( string $from_settings ): string {
+		$filtered = (string) apply_filters( 'wpxa_api_base', $from_settings );
+		return self::normalize_api_base( $filtered );
 	}
 
 	/**
@@ -145,8 +197,8 @@ final class Settings {
 		$settings['crosslink_enabled']      = (bool) $settings['crosslink_enabled'];
 		$settings['crosslink_auto_append']  = (bool) $settings['crosslink_auto_append'];
 		$settings['kh_publish_toc_parents'] = (bool) $settings['kh_publish_toc_parents'];
-		$settings['api_base']               = untrailingslashit(
-			esc_url_raw( (string) $settings['api_base'] ) ?: 'https://api.x.com'
+		$settings['api_base'] = self::normalize_api_base(
+			(string) ( $settings['api_base'] ?: self::OFFICIAL_API_BASE )
 		);
 
 		return $settings;
@@ -216,8 +268,7 @@ final class Settings {
 		$out['kh_publish_toc_parents']  = ! empty( $input['kh_publish_toc_parents'] );
 
 		if ( isset( $input['api_base'] ) ) {
-			$base = untrailingslashit( esc_url_raw( (string) $input['api_base'] ) );
-			$out['api_base'] = '' !== $base ? $base : 'https://api.x.com';
+			$out['api_base'] = self::normalize_api_base( (string) $input['api_base'] );
 		}
 
 		return $out;

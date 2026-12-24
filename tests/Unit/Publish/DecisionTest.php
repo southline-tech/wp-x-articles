@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace WPXA\Tests\Unit\Publish;
 
+use Brain\Monkey\Functions;
 use WPXA\Admin\Settings;
 use WPXA\Auth\Crypto;
 use WPXA\Compat\Kh_Author_Suite;
@@ -20,6 +21,11 @@ use WPXA\Tests\Unit\TestCase;
  * @covers \WPXA\Publish\Decision
  */
 final class DecisionTest extends TestCase {
+
+	protected function setUp(): void {
+		parent::setUp();
+		Functions\when( 'current_user_can' )->justReturn( true );
+	}
 
 	private function decision( array $settings = array() ): Decision {
 		$this->options['wpxa_settings'] = array_merge( Settings::defaults(), $settings );

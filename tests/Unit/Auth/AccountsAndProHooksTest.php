@@ -177,4 +177,25 @@ final class AccountsAndProHooksTest extends TestCase {
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'wpxa_not_connected', $result->get_error_code() );
 	}
+
+	public function test_resolve_unknown_account_id_errors(): void {
+		$store = new Token_Store( new Crypto() );
+		$store->save(
+			array(
+				'access_token' => 'tok',
+				'user_id'      => '1',
+				'username'     => 'main',
+				'expires_at'   => time() + 1000,
+			)
+		);
+
+		$result = Accounts::resolve(
+			array(
+				'operation'             => 'teaser',
+				'requested_account_id'  => 'does-not-exist',
+			)
+		);
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'wpxa_unknown_account', $result->get_error_code() );
+	}
 }

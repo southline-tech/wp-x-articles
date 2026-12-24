@@ -30,6 +30,11 @@ final class OAuth {
 	public const ACTION_TEST       = 'wpxa_oauth_test';
 
 	/**
+	 * Transient key for serializing concurrent token refreshes.
+	 */
+	private const REFRESH_LOCK_KEY = 'wpxa_token_refresh_lock';
+
+	/**
 	 * Token store.
 	 *
 	 * @var Token_Store
@@ -259,6 +264,10 @@ final class OAuth {
 	/**
 	 * Refresh the access token when near expiry.
 	 *
+	 * Uses a short transient lock so concurrent requests re-read a freshly
+	 * rotated token instead of racing and invalidating each other. Stored
+	 * tokens are cleared only when X explicitly rejects the refresh token.
+	 *
 	 * @return true|\WP_Error
 	 */
 	public function ensure_fresh_access_token() {
@@ -271,31 +280,112 @@ final class OAuth {
 			return true;
 		}
 
-		if ( '' === $tokens['refresh_token'] ) {
-			$this->tokens->clear();
-			$this->queue_token_expired_notice(
-				__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under Settings → WP X Articles.', 'wp-x-articles' )
-			);
-			return new \WP_Error( 'wpxa_refresh_missing', __( 'Refresh token missing. Please reconnect.', 'wp-x-articles' ) );
+		$owns_lock = $this->acquire_refresh_lock();
+		if ( ! $owns_lock ) {
+			// Another request is refreshing — wait briefly, then use rotated tokens.
+			$this->wait_for_refresh_lock();
+			$tokens = $this->tokens->get();
+			if ( '' !== $tokens['access_token'] && $tokens['expires_at'] - 60 > time() ) {
+				return true;
+			}
+			$owns_lock = $this->acquire_refresh_lock();
+			if ( ! $owns_lock ) {
+				return new \WP_Error(
+					'wpxa_refresh_busy',
+					__( 'Token refresh is already in progress. Please try again.', 'wp-x-articles' )
+				);
+			}
 		}
 
-		$settings = $this->settings->get();
-		$body     = array(
-			'grant_type'    => 'refresh_token',
-			'refresh_token' => $tokens['refresh_token'],
-		);
+		try {
+			// Re-read after acquiring the lock in case a peer finished first.
+			$tokens = $this->tokens->get();
+			if ( '' === $tokens['access_token'] ) {
+				return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'wp-x-articles' ) );
+			}
+			if ( $tokens['expires_at'] - 60 > time() ) {
+				return true;
+			}
 
-		$result = $this->request_token( $body, $settings );
-		if ( is_wp_error( $result ) ) {
-			$this->tokens->clear();
-			$this->queue_token_expired_notice(
-				__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under Settings → WP X Articles.', 'wp-x-articles' )
+			if ( '' === $tokens['refresh_token'] ) {
+				$this->tokens->clear();
+				$this->queue_token_expired_notice(
+					__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under Settings → WP X Articles.', 'wp-x-articles' )
+				);
+				return new \WP_Error( 'wpxa_refresh_missing', __( 'Refresh token missing. Please reconnect.', 'wp-x-articles' ) );
+			}
+
+			$settings = $this->settings->get();
+			$body     = array(
+				'grant_type'    => 'refresh_token',
+				'refresh_token' => $tokens['refresh_token'],
 			);
-			return $result;
+
+			$result = $this->request_token( $body, $settings );
+			if ( is_wp_error( $result ) ) {
+				if ( $this->is_refresh_token_rejected( $result ) ) {
+					$this->tokens->clear();
+					$this->queue_token_expired_notice(
+						__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under Settings → WP X Articles.', 'wp-x-articles' )
+					);
+				}
+				return $result;
+			}
+
+			$this->tokens->save_from_token_response( $result );
+			return true;
+		} finally {
+			$this->release_refresh_lock();
+		}
+	}
+
+	/**
+	 * Acquire a short-lived refresh lock.
+	 */
+	private function acquire_refresh_lock(): bool {
+		if ( false !== get_transient( self::REFRESH_LOCK_KEY ) ) {
+			return false;
+		}
+		return (bool) set_transient( self::REFRESH_LOCK_KEY, 1, 15 );
+	}
+
+	/**
+	 * Release the refresh lock.
+	 */
+	private function release_refresh_lock(): void {
+		delete_transient( self::REFRESH_LOCK_KEY );
+	}
+
+	/**
+	 * Briefly wait for a peer refresh to finish.
+	 */
+	private function wait_for_refresh_lock(): void {
+		for ( $i = 0; $i < 5; $i++ ) {
+			if ( false === get_transient( self::REFRESH_LOCK_KEY ) ) {
+				return;
+			}
+			usleep( 200000 ); // 200ms.
+		}
+	}
+
+	/**
+	 * Whether X explicitly rejected the refresh token (vs transient failure).
+	 *
+	 * @param \WP_Error $error Token request error.
+	 */
+	private function is_refresh_token_rejected( \WP_Error $error ): bool {
+		$data = $error->get_error_data();
+		if ( ! is_array( $data ) ) {
+			return false;
 		}
 
-		$this->tokens->save_from_token_response( $result );
-		return true;
+		$oauth_error = isset( $data['oauth_error'] ) ? (string) $data['oauth_error'] : '';
+		if ( 'invalid_grant' === $oauth_error ) {
+			return true;
+		}
+
+		$status = isset( $data['status'] ) ? (int) $data['status'] : 0;
+		return in_array( $status, array( 400, 401 ), true );
 	}
 
 	/**
@@ -407,10 +497,18 @@ final class OAuth {
 		}
 
 		if ( $code < 200 || $code >= 300 || empty( $data['access_token'] ) ) {
-			$detail = isset( $data['error_description'] )
+			$oauth_error = isset( $data['error'] ) ? (string) $data['error'] : '';
+			$detail      = isset( $data['error_description'] )
 				? (string) $data['error_description']
-				: ( isset( $data['error'] ) ? (string) $data['error'] : __( 'Token request failed.', 'wp-x-articles' ) );
-			return new \WP_Error( 'wpxa_token_http', $detail, array( 'status' => $code ) );
+				: ( '' !== $oauth_error ? $oauth_error : __( 'Token request failed.', 'wp-x-articles' ) );
+			return new \WP_Error(
+				'wpxa_token_http',
+				$detail,
+				array(
+					'status'      => $code,
+					'oauth_error' => $oauth_error,
+				)
+			);
 		}
 
 		return $data;

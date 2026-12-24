@@ -168,6 +168,14 @@ final class Decision {
 			);
 		}
 
+		if ( ! $this->user_can_manual( $post, $forced_mode ) ) {
+			return array(
+				'should' => false,
+				'mode'   => $forced_mode,
+				'reason' => 'cannot_publish',
+			);
+		}
+
 		// Manual opt-in always bypasses TOC default-skip (per-post style opt-in).
 		$should = true;
 
@@ -193,5 +201,31 @@ final class Decision {
 			'mode'   => $forced_mode,
 			'reason' => 'ok',
 		);
+	}
+
+	/**
+	 * Whether the current user may perform a manual publish/draft action.
+	 *
+	 * Requires publish_post, except drafting an already-published WP post
+	 * when the user can still edit_post.
+	 *
+	 * @param \WP_Post $post         Post.
+	 * @param string   $forced_mode  publish|draft.
+	 */
+	private function user_can_manual( \WP_Post $post, string $forced_mode ): bool {
+		$post_id = (int) $post->ID;
+		if ( current_user_can( 'publish_post', $post_id ) ) {
+			return true;
+		}
+
+		if ( 'draft' === $forced_mode && current_user_can( 'edit_post', $post_id ) ) {
+			$status = get_post_status( $post );
+			if ( false === $status ) {
+				$status = (string) $post->post_status;
+			}
+			return 'publish' === $status;
+		}
+
+		return false;
 	}
 }

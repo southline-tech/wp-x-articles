@@ -25,6 +25,16 @@ final class SettingsSanitizationTest extends TestCase {
 		$this->assertSame( 'https://api.x.com', $defaults['api_base'] );
 	}
 
+	public function test_sanitize_rejects_custom_api_base_without_opt_in(): void {
+		$settings = new Settings( new Crypto() );
+		$out      = $settings->sanitize(
+			array(
+				'api_base' => 'https://evil.example/api',
+			)
+		);
+		$this->assertSame( Settings::OFFICIAL_API_BASE, $out['api_base'] );
+	}
+
 	public function test_sanitize_post_types_and_mode(): void {
 		$settings = new Settings( new Crypto() );
 		$out      = $settings->sanitize(

@@ -286,6 +286,35 @@ abstract class TestCase extends PHPUnitTestCase {
 			}
 		);
 		Functions\when( 'esc_textarea' )->returnArg( 1 );
+		Functions\when( 'wp_kses_post' )->alias(
+			static function ( $content ) {
+				return (string) $content;
+			}
+		);
+		Functions\when( 'get_post_status' )->alias(
+			static function ( $post = null ) use ( &$posts ) {
+				if ( $post instanceof \WP_Post ) {
+					return (string) $post->post_status;
+				}
+				$id = (int) $post;
+				if ( isset( $posts[ $id ] ) ) {
+					return (string) $posts[ $id ]->post_status;
+				}
+				return false;
+			}
+		);
+		Functions\when( 'get_current_user_id' )->justReturn( 0 );
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'wp_attachment_is_image' )->justReturn( true );
+		Functions\when( 'wp_tempnam' )->alias(
+			static function ( $filename = '', $dir = '' ) {
+				$base = '' !== $dir ? $dir : sys_get_temp_dir();
+				$path = rtrim( $base, '/\\' ) . '/wpxa-' . uniqid( (string) $filename, true );
+				file_put_contents( $path, '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				return $path;
+			}
+		);
 	}
 
 	/**

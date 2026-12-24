@@ -12,6 +12,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Allow custom api_base when E2E/Playground overrides the official host.
+if ( ! defined( 'WPXA_ALLOW_CUSTOM_API_BASE' ) ) {
+	define( 'WPXA_ALLOW_CUSTOM_API_BASE', true );
+}
+
 /**
  * Deterministic X API mock for WordPress Playground E2E.
  */

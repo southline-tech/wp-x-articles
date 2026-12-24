@@ -656,9 +656,26 @@ final class Block_Parser {
 	 * @param string $caption       Caption.
 	 */
 	private function add_image_attachment( int $attachment_id, string $caption ): void {
-		if ( $attachment_id > 0 && $attachment_id === $this->featured_id && ! $this->skipped_featured ) {
+		if ( $attachment_id <= 0 ) {
+			return;
+		}
+
+		if ( $attachment_id === $this->featured_id && ! $this->skipped_featured ) {
 			$this->skipped_featured = true;
 			return;
+		}
+
+		if ( function_exists( 'wp_attachment_is_image' ) && ! wp_attachment_is_image( $attachment_id ) ) {
+			$this->builder->add_notice( __( 'Inline image skipped: attachment is not an image.', 'wp-x-articles' ) );
+			return;
+		}
+
+		// When a user context is active, require read access to the attachment.
+		if ( function_exists( 'get_current_user_id' ) && (int) get_current_user_id() > 0 ) {
+			if ( ! current_user_can( 'read_post', $attachment_id ) ) {
+				$this->builder->add_notice( __( 'Inline image skipped: insufficient permission to read attachment.', 'wp-x-articles' ) );
+				return;
+			}
 		}
 
 		if ( null === $this->media ) {

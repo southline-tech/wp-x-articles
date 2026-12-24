@@ -182,7 +182,7 @@ final class OAuthPkceTest extends TestCase {
 		$this->assertGreaterThan( time(), $tokens['expires_at'] );
 	}
 
-	public function test_refresh_failure_clears_tokens(): void {
+	public function test_refresh_invalid_grant_clears_tokens(): void {
 		$crypto = new Crypto();
 		$store  = new Token_Store( $crypto );
 		$store->save(
@@ -229,5 +229,86 @@ final class OAuthPkceTest extends TestCase {
 		$result = $oauth->ensure_fresh_access_token();
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertFalse( $store->is_connected() );
+	}
+
+	public function test_refresh_5xx_does_not_clear_tokens(): void {
+		$crypto = new Crypto();
+		$store  = new Token_Store( $crypto );
+		$store->save(
+			array(
+				'access_token'  => 'old-access',
+				'refresh_token' => 'old-refresh',
+				'expires_at'    => time() - 10,
+			)
+		);
+
+		$this->options['wpxa_settings'] = array_merge(
+			Settings::defaults(),
+			array( 'client_id' => 'cid' )
+		);
+
+		Functions\when( 'wp_remote_request' )->alias(
+			static function () {
+				return array(
+					'response' => array( 'code' => 503 ),
+					'body'     => wp_json_encode(
+						array(
+							'error'             => 'temporarily_unavailable',
+							'error_description' => 'try again',
+						)
+					),
+					'headers'  => array(),
+				);
+			}
+		);
+		Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+			static function ( $response ) {
+				return (int) ( $response['response']['code'] ?? 0 );
+			}
+		);
+		Functions\when( 'wp_remote_retrieve_body' )->alias(
+			static function ( $response ) {
+				return (string) ( $response['body'] ?? '' );
+			}
+		);
+		Functions\when( 'wp_remote_retrieve_headers' )->justReturn( array() );
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+
+		$oauth  = new OAuth( $store, new Settings( $crypto ) );
+		$result = $oauth->ensure_fresh_access_token();
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertTrue( $store->is_connected() );
+		$tokens = $store->get();
+		$this->assertSame( 'old-access', $tokens['access_token'] );
+		$this->assertSame( 'old-refresh', $tokens['refresh_token'] );
+	}
+
+	public function test_refresh_network_error_does_not_clear_tokens(): void {
+		$crypto = new Crypto();
+		$store  = new Token_Store( $crypto );
+		$store->save(
+			array(
+				'access_token'  => 'old-access',
+				'refresh_token' => 'old-refresh',
+				'expires_at'    => time() - 10,
+			)
+		);
+
+		$this->options['wpxa_settings'] = array_merge(
+			Settings::defaults(),
+			array( 'client_id' => 'cid' )
+		);
+
+		Functions\when( 'wp_remote_request' )->alias(
+			static function () {
+				return new \WP_Error( 'http_request_failed', 'cURL error 28: Timeout' );
+			}
+		);
+		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+
+		$oauth  = new OAuth( $store, new Settings( $crypto ) );
+		$result = $oauth->ensure_fresh_access_token();
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertTrue( $store->is_connected() );
 	}
 }
