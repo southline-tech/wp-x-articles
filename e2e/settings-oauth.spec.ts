@@ -16,7 +16,7 @@ test.describe( 'Settings + simulated OAuth connect', () => {
 		await page.goto( '/wp-admin/options-general.php?page=wpxa-settings', {
 			waitUntil: 'domcontentloaded',
 		} );
-		await expect( page.getByRole( 'heading', { name: 'WP X Articles' } ) ).toBeVisible();
+		await expect( page.getByRole( 'heading', { name: 'X Articles Publisher' } ) ).toBeVisible();
 
 		await page.fill( '#wpxa_client_id', 'e2e-client-id-saved' );
 		await page.fill( '#wpxa_client_secret', 'e2e-secret-saved' );

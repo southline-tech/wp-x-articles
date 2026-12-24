@@ -13,10 +13,10 @@
 	var PanelBody = wp.components.PanelBody;
 	var __ = wp.i18n.__;
 
-	registerBlockType( 'wp-x-articles/read-on-x', {
+	registerBlockType( 'x-articles-publisher/read-on-x', {
 		apiVersion: 3,
-		title: __( 'Read on X', 'wp-x-articles' ),
-		description: __( 'Link to the published X Article for this post.', 'wp-x-articles' ),
+		title: __( 'Read on X', 'x-articles-publisher' ),
+		description: __( 'Link to the published X Article for this post.', 'x-articles-publisher' ),
 		icon: 'share',
 		category: 'widgets',
 		attributes: {
@@ -27,7 +27,7 @@
 		},
 		edit: function ( props ) {
 			var blockProps = useBlockProps( { className: 'wpxa-crosslink wpxa-crosslink--editor' } );
-			var label = props.attributes.label || __( 'Read & Discuss on X', 'wp-x-articles' );
+			var label = props.attributes.label || __( 'Read & Discuss on X', 'x-articles-publisher' );
 
 			return el(
 				'div',
@@ -37,9 +37,9 @@
 					null,
 					el(
 						PanelBody,
-						{ title: __( 'Cross-link', 'wp-x-articles' ), initialOpen: true },
+						{ title: __( 'Cross-link', 'x-articles-publisher' ), initialOpen: true },
 						el( TextControl, {
-							label: __( 'Label', 'wp-x-articles' ),
+							label: __( 'Label', 'x-articles-publisher' ),
 							value: props.attributes.label,
 							onChange: function ( value ) {
 								props.setAttributes( { label: value } );

@@ -1,4 +1,4 @@
-# WP X Articles
+# X Articles Publisher
 
 Standalone WordPress plugin that publishes posts and public custom post types as native **X Articles** through the official X API v2 Articles endpoints.
 
@@ -8,7 +8,7 @@ Standalone WordPress plugin that publishes posts and public custom post types as
 
 ## Why
 
-X now offers an official Articles API (`POST /2/articles/draft`, `POST /2/articles/{id}/publish`). WP X Articles turns a WordPress post into a native long-form X Article when it is published, keeps the two linked, and never double-publishes.
+X now offers an official Articles API (`POST /2/articles/draft`, `POST /2/articles/{id}/publish`). X Articles Publisher turns a WordPress post into a native long-form X Article when it is published, keeps the two linked, and never double-publishes.
 
 ## Features (v1.0.0)
 

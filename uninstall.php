@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall WP X Articles.
+ * Uninstall X Articles Publisher.
  *
  * @package WPXA
  */

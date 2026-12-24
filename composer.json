@@ -1,6 +1,6 @@
 {
   "name": "southline-tech/wp-x-articles",
-  "description": "WordPress plugin that publishes posts as native X Articles via the X API v2.",
+  "description": "X Articles Publisher — WordPress plugin that publishes posts as native X Articles via the X API v2.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "require": {

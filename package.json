@@ -1,7 +1,7 @@
 {
-  "name": "wp-x-articles",
+  "name": "x-articles-publisher",
   "private": true,
-  "description": "Dev tooling: WordPress Playground sandbox and Playwright E2E for WP X Articles",
+  "description": "Dev tooling: WordPress Playground sandbox and Playwright E2E for X Articles Publisher",
   "scripts": {
     "wp:start": "node playground/wp-start.mjs",
     "wp:start:kh": "WPXA_BLUEPRINT=kh node playground/wp-start.mjs",

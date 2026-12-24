@@ -44,7 +44,7 @@ final class Plain_Paragraph_Converter implements Content_Converter {
 			: (string) $post->post_title;
 
 		if ( '' === $title ) {
-			$title = __( 'Untitled', 'wp-x-articles' );
+			$title = __( 'Untitled', 'x-articles-publisher' );
 		}
 
 		$raw = (string) $post->post_content;
@@ -90,7 +90,7 @@ final class Plain_Paragraph_Converter implements Content_Converter {
 		if ( ! empty( $settings['canonical_footer'] ) && function_exists( 'get_permalink' ) ) {
 			$permalink = (string) get_permalink( $post );
 			if ( '' !== $permalink ) {
-				$prefix = __( 'Originally published at ', 'wp-x-articles' );
+				$prefix = __( 'Originally published at ', 'x-articles-publisher' );
 				$label  = $permalink;
 				$text   = $prefix . $label;
 				$key    = (string) count( $entities );

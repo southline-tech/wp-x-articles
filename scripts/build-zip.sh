@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build a WordPress.org-ready dist/wp-x-articles.zip (runtime files only).
+# Build a WordPress.org-ready dist/x-articles-publisher.zip (runtime files only).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
-STAGE="$DIST/wp-x-articles"
-ZIP="$DIST/wp-x-articles.zip"
+STAGE="$DIST/x-articles-publisher"
+ZIP="$DIST/x-articles-publisher.zip"
 
 rm -rf "$DIST"
 mkdir -p "$STAGE"
@@ -17,7 +17,7 @@ copy_item() {
 	fi
 }
 
-copy_item "wp-x-articles.php"
+copy_item "x-articles-publisher.php"
 copy_item "uninstall.php"
 copy_item "LICENSE"
 copy_item "readme.txt"
@@ -59,13 +59,13 @@ find "$STAGE" -name 'index.php' -print >/dev/null
 
 (
 	cd "$DIST"
-	zip -rq "wp-x-articles.zip" "wp-x-articles"
+	zip -rq "x-articles-publisher.zip" "x-articles-publisher"
 )
 
 echo "Built $ZIP"
 echo "--- zip listing (head) ---"
 unzip -l "$ZIP" | head -n 40
 echo "---"
-test -f "$STAGE/wp-x-articles.php"
-unzip -l "$ZIP" | grep -q 'wp-x-articles/wp-x-articles.php'
-echo "OK: wp-x-articles/wp-x-articles.php present"
+test -f "$STAGE/x-articles-publisher.php"
+unzip -l "$ZIP" | grep -q 'x-articles-publisher/x-articles-publisher.php'
+echo "OK: x-articles-publisher/x-articles-publisher.php present"

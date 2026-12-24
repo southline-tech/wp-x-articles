@@ -17,16 +17,16 @@ if ( ! defined( 'WPXA_VERSION' ) ) {
 	define( 'WPXA_VERSION', '1.1.0' );
 }
 if ( ! defined( 'WPXA_FILE' ) ) {
-	define( 'WPXA_FILE', dirname( __DIR__ ) . '/wp-x-articles.php' );
+	define( 'WPXA_FILE', dirname( __DIR__ ) . '/x-articles-publisher.php' );
 }
 if ( ! defined( 'WPXA_DIR' ) ) {
 	define( 'WPXA_DIR', dirname( __DIR__ ) . '/' );
 }
 if ( ! defined( 'WPXA_URL' ) ) {
-	define( 'WPXA_URL', 'http://example.test/wp-content/plugins/wp-x-articles/' );
+	define( 'WPXA_URL', 'http://example.test/wp-content/plugins/x-articles-publisher/' );
 }
 if ( ! defined( 'WPXA_BASENAME' ) ) {
-	define( 'WPXA_BASENAME', 'wp-x-articles/wp-x-articles.php' );
+	define( 'WPXA_BASENAME', 'x-articles-publisher/x-articles-publisher.php' );
 }
 if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
 	define( 'MINUTE_IN_SECONDS', 60 );

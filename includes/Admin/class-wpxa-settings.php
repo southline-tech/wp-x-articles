@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Registers Settings → WP X Articles.
+ * Registers Settings → X Articles Publisher.
  */
 final class Settings {
 
@@ -124,8 +124,8 @@ final class Settings {
 	 */
 	public function add_menu(): void {
 		add_options_page(
-			__( 'WP X Articles', 'wp-x-articles' ),
-			__( 'WP X Articles', 'wp-x-articles' ),
+			__( 'X Articles Publisher', 'x-articles-publisher' ),
+			__( 'X Articles Publisher', 'x-articles-publisher' ),
 			'manage_options',
 			self::PAGE,
 			array( $this, 'render_page' )
@@ -301,12 +301,12 @@ final class Settings {
 		$tabs = array(
 			'connection' => array(
 				'id'      => 'connection',
-				'label'   => __( 'Connection', 'wp-x-articles' ),
+				'label'   => __( 'Connection', 'x-articles-publisher' ),
 				'enabled' => true,
 			),
 			'publishing' => array(
 				'id'      => 'publishing',
-				'label'   => __( 'Publishing', 'wp-x-articles' ),
+				'label'   => __( 'Publishing', 'x-articles-publisher' ),
 				'enabled' => true,
 			),
 		);
@@ -347,7 +347,7 @@ final class Settings {
 	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'wp-x-articles' ) );
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'x-articles-publisher' ) );
 		}
 
 		$settings = $this->get();
@@ -371,13 +371,13 @@ final class Settings {
 		$show_core_panels = in_array( $active, $core_tabs, true ) || empty( $tabs[ $active ] );
 		?>
 		<div class="wrap wpxa-settings">
-			<h1><?php echo esc_html__( 'WP X Articles', 'wp-x-articles' ); ?></h1>
+			<h1><?php echo esc_html__( 'X Articles Publisher', 'x-articles-publisher' ); ?></h1>
 			<p class="description">
-				<?php echo esc_html__( 'Connect your X Developer App to publish WordPress content as native X Articles. This plugin sends post titles, content, and media to the X API (api.x.com), a third-party service.', 'wp-x-articles' ); ?>
+				<?php echo esc_html__( 'Connect your X Developer App to publish WordPress content as native X Articles. This plugin sends post titles, content, and media to the X API (api.x.com), a third-party service.', 'x-articles-publisher' ); ?>
 			</p>
 
 			<?php if ( count( $tabs ) > 1 ) : ?>
-				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'WP X Articles settings tabs', 'wp-x-articles' ); ?>">
+				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'X Articles Publisher settings tabs', 'x-articles-publisher' ); ?>">
 					<?php foreach ( $tabs as $tab_id => $tab ) : ?>
 						<?php if ( empty( $tab['enabled'] ) ) : ?>
 							<?php continue; ?>
@@ -397,11 +397,11 @@ final class Settings {
 				<input type="hidden" name="wpxa_active_tab" value="<?php echo esc_attr( $active ); ?>" />
 
 				<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo $show_core_panels ? '' : 'hidden'; ?>>
-				<h2><?php echo esc_html__( 'X Developer App', 'wp-x-articles' ); ?></h2>
+				<h2><?php echo esc_html__( 'X Developer App', 'x-articles-publisher' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row">
-							<label for="wpxa_client_id"><?php echo esc_html__( 'Client ID', 'wp-x-articles' ); ?></label>
+							<label for="wpxa_client_id"><?php echo esc_html__( 'Client ID', 'x-articles-publisher' ); ?></label>
 						</th>
 						<td>
 							<input
@@ -416,7 +416,7 @@ final class Settings {
 					</tr>
 					<tr>
 						<th scope="row">
-							<label for="wpxa_client_secret"><?php echo esc_html__( 'Client Secret', 'wp-x-articles' ); ?></label>
+							<label for="wpxa_client_secret"><?php echo esc_html__( 'Client Secret', 'x-articles-publisher' ); ?></label>
 						</th>
 						<td>
 							<input
@@ -426,19 +426,19 @@ final class Settings {
 								name="<?php echo esc_attr( self::OPTION ); ?>[client_secret]"
 								value="<?php echo $has_secret ? '********' : ''; ?>"
 								autocomplete="new-password"
-								placeholder="<?php echo $has_secret ? esc_attr__( 'Saved — leave blank to keep', 'wp-x-articles' ) : ''; ?>"
+								placeholder="<?php echo $has_secret ? esc_attr__( 'Saved — leave blank to keep', 'x-articles-publisher' ) : ''; ?>"
 							/>
 							<p class="description">
-								<?php echo esc_html__( 'Stored encrypted. Leave blank when saving to keep the existing secret.', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Stored encrypted. Leave blank when saving to keep the existing secret.', 'x-articles-publisher' ); ?>
 							</p>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'Redirect URI', 'wp-x-articles' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'Redirect URI', 'x-articles-publisher' ); ?></th>
 						<td>
 							<code class="wpxa-redirect-uri"><?php echo esc_html( $redirect ); ?></code>
 							<p class="description">
-								<?php echo esc_html__( 'Register this exact URI in the X Developer Console.', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Register this exact URI in the X Developer Console.', 'x-articles-publisher' ); ?>
 							</p>
 						</td>
 					</tr>
@@ -446,10 +446,10 @@ final class Settings {
 				</div>
 
 				<div class="wpxa-settings-panel<?php echo 'publishing' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="publishing" <?php echo $show_core_panels ? '' : 'hidden'; ?>>
-				<h2><?php echo esc_html__( 'Publishing', 'wp-x-articles' ); ?></h2>
+				<h2><?php echo esc_html__( 'Publishing', 'x-articles-publisher' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'Post types', 'wp-x-articles' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'Post types', 'x-articles-publisher' ); ?></th>
 						<td>
 							<fieldset>
 								<?php foreach ( $this->public_post_type_slugs() as $slug ) : ?>
@@ -465,30 +465,30 @@ final class Settings {
 								<?php endforeach; ?>
 							</fieldset>
 							<p class="description">
-								<?php echo esc_html__( 'Enable public post types to publish as X Articles. Includes kh_short_story when KH Author Suite is active.', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Enable public post types to publish as X Articles. Includes kh_short_story when KH Author Suite is active.', 'x-articles-publisher' ); ?>
 							</p>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row">
-							<label for="wpxa_default_mode"><?php echo esc_html__( 'Default mode', 'wp-x-articles' ); ?></label>
+							<label for="wpxa_default_mode"><?php echo esc_html__( 'Default mode', 'x-articles-publisher' ); ?></label>
 						</th>
 						<td>
 							<select id="wpxa_default_mode" name="<?php echo esc_attr( self::OPTION ); ?>[default_mode]">
 								<option value="manual" <?php selected( $settings['default_mode'], 'manual' ); ?>>
-									<?php echo esc_html__( 'Manual', 'wp-x-articles' ); ?>
+									<?php echo esc_html__( 'Manual', 'x-articles-publisher' ); ?>
 								</option>
 								<option value="draft" <?php selected( $settings['default_mode'], 'draft' ); ?>>
-									<?php echo esc_html__( 'Create X draft', 'wp-x-articles' ); ?>
+									<?php echo esc_html__( 'Create X draft', 'x-articles-publisher' ); ?>
 								</option>
 								<option value="publish" <?php selected( $settings['default_mode'], 'publish' ); ?>>
-									<?php echo esc_html__( 'Publish to X', 'wp-x-articles' ); ?>
+									<?php echo esc_html__( 'Publish to X', 'x-articles-publisher' ); ?>
 								</option>
 							</select>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'Canonical footer', 'wp-x-articles' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'Canonical footer', 'x-articles-publisher' ); ?></th>
 						<td>
 							<label>
 								<input
@@ -497,12 +497,12 @@ final class Settings {
 									value="1"
 									<?php checked( $settings['canonical_footer'] ); ?>
 								/>
-								<?php echo esc_html__( 'Append “Originally published at …” with a link to the WordPress permalink', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Append “Originally published at …” with a link to the WordPress permalink', 'x-articles-publisher' ); ?>
 							</label>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'Cross-link', 'wp-x-articles' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'Cross-link', 'x-articles-publisher' ); ?></th>
 						<td>
 							<label class="wpxa-checkbox">
 								<input
@@ -511,7 +511,7 @@ final class Settings {
 									value="1"
 									<?php checked( $settings['crosslink_enabled'] ); ?>
 								/>
-								<?php echo esc_html__( 'Enable “Read & Discuss on X” shortcode, block, and link output', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Enable “Read & Discuss on X” shortcode, block, and link output', 'x-articles-publisher' ); ?>
 							</label>
 							<label class="wpxa-checkbox">
 								<input
@@ -520,12 +520,12 @@ final class Settings {
 									value="1"
 									<?php checked( $settings['crosslink_auto_append'] ); ?>
 								/>
-								<?php echo esc_html__( 'Automatically append the cross-link to the content (off by default)', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Automatically append the cross-link to the content (off by default)', 'x-articles-publisher' ); ?>
 							</label>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'KH Author Suite', 'wp-x-articles' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'KH Author Suite', 'x-articles-publisher' ); ?></th>
 						<td>
 							<label>
 								<input
@@ -534,7 +534,7 @@ final class Settings {
 									value="1"
 									<?php checked( $settings['kh_publish_toc_parents'] ); ?>
 								/>
-								<?php echo esc_html__( 'Allow publishing TOC parent short stories (skipped by default)', 'wp-x-articles' ); ?>
+								<?php echo esc_html__( 'Allow publishing TOC parent short stories (skipped by default)', 'x-articles-publisher' ); ?>
 							</label>
 						</td>
 					</tr>
@@ -554,13 +554,13 @@ final class Settings {
 				do_action( 'wpxa_render_settings_tab', $active, $tabs );
 				?>
 
-				<?php submit_button( __( 'Save settings', 'wp-x-articles' ) ); ?>
+				<?php submit_button( __( 'Save settings', 'x-articles-publisher' ) ); ?>
 			</form>
 
 			<div class="wpxa-settings-panel<?php echo 'connection' === $active ? ' is-active' : ''; ?>" data-wpxa-tab="connection" <?php echo $show_core_panels ? '' : 'hidden'; ?>>
 			<hr />
 
-			<h2><?php echo esc_html__( 'Connection', 'wp-x-articles' ); ?></h2>
+			<h2><?php echo esc_html__( 'Connection', 'x-articles-publisher' ); ?></h2>
 			<div class="wpxa-connection">
 				<p>
 					<?php if ( $connected ) : ?>
@@ -570,29 +570,29 @@ final class Settings {
 								'' !== $tokens['username']
 									? sprintf(
 										/* translators: %s: X username */
-										__( 'Connected as @%s', 'wp-x-articles' ),
+										__( 'Connected as @%s', 'x-articles-publisher' ),
 										$tokens['username']
 									)
-									: __( 'Connected', 'wp-x-articles' )
+									: __( 'Connected', 'x-articles-publisher' )
 							);
 							?>
 						</span>
 					<?php else : ?>
-						<span class="wpxa-status wpxa-status--off"><?php echo esc_html__( 'Not connected', 'wp-x-articles' ); ?></span>
+						<span class="wpxa-status wpxa-status--off"><?php echo esc_html__( 'Not connected', 'x-articles-publisher' ); ?></span>
 					<?php endif; ?>
 				</p>
 
 				<p class="wpxa-actions">
 					<?php if ( ! $connected ) : ?>
 						<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_CONNECT ), OAuth::ACTION_CONNECT ) ); ?>">
-							<?php echo esc_html__( 'Connect to X', 'wp-x-articles' ); ?>
+							<?php echo esc_html__( 'Connect to X', 'x-articles-publisher' ); ?>
 						</a>
 					<?php else : ?>
 						<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_TEST ), OAuth::ACTION_TEST ) ); ?>">
-							<?php echo esc_html__( 'Test connection', 'wp-x-articles' ); ?>
+							<?php echo esc_html__( 'Test connection', 'x-articles-publisher' ); ?>
 						</a>
 						<a class="button button-secondary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_DISCONNECT ), OAuth::ACTION_DISCONNECT ) ); ?>">
-							<?php echo esc_html__( 'Disconnect', 'wp-x-articles' ); ?>
+							<?php echo esc_html__( 'Disconnect', 'x-articles-publisher' ); ?>
 						</a>
 					<?php endif; ?>
 				</p>

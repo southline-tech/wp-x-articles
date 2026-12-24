@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Crosslink {
 
 	public const SHORTCODE = 'wpxa_read_on_x';
-	public const BLOCK     = 'wp-x-articles/read-on-x';
+	public const BLOCK     = 'x-articles-publisher/read-on-x';
 
 	/**
 	 * Settings.
@@ -203,7 +203,7 @@ final class Crosslink {
 		}
 
 		if ( '' === $label ) {
-			$label = __( 'Read & Discuss on X', 'wp-x-articles' );
+			$label = __( 'Read & Discuss on X', 'x-articles-publisher' );
 		} else {
 			$label = sanitize_text_field( $label );
 		}
