@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
  * Headless Playground server for Playwright (prints base URL, handles SIGTERM).
+ *
+ * Spawns `@wp-playground/cli` in its own process group so SIGTERM/SIGINT from
+ * Playwright's webServer teardown can kill the whole tree (CLI + PHP workers).
+ * Force-kills after a short grace period so CI never hangs on shutdown.
  */
 import { spawn } from 'node:child_process';
 import { playgroundNodeArgv, resolveBlueprintPath } from './wp-cli-args.mjs';
@@ -13,15 +17,40 @@ const args = playgroundNodeArgv( [ `--port=${port}` ] );
 
 let child;
 let shuttingDown = false;
+const FORCE_KILL_MS = 8_000;
 
+/**
+ * @param {NodeJS.Signals | number} signal
+ */
+function killTree( signal ) {
+	if ( ! child || ! child.pid ) {
+		return;
+	}
+	try {
+		// Negative PID = process group (spawned with detached: true).
+		process.kill( -child.pid, signal );
+	} catch {
+		try {
+			child.kill( signal );
+		} catch {
+			// Already gone.
+		}
+	}
+}
+
+/**
+ * @param {NodeJS.Signals} signal
+ */
 function shutdown( signal ) {
 	if ( shuttingDown ) {
 		return;
 	}
 	shuttingDown = true;
-	if ( child && ! child.killed ) {
-		child.kill( signal );
-	}
+	killTree( signal );
+	setTimeout( () => {
+		killTree( 'SIGKILL' );
+		process.exit( 0 );
+	}, FORCE_KILL_MS ).unref();
 }
 
 process.on( 'SIGINT', () => shutdown( 'SIGINT' ) );
@@ -32,6 +61,7 @@ console.error( 'WPXA Playground blueprint:', resolveBlueprintPath() );
 child = spawn( bin, args, {
 	stdio: [ 'ignore', 'pipe', 'pipe' ],
 	env: { ...process.env },
+	detached: process.platform !== 'win32',
 } );
 
 const readyPatterns = [ /Finished running the blueprint/i, /WordPress is running on/i ];
@@ -54,6 +84,11 @@ child.on( 'exit', ( code ) => {
 		process.exit( code ?? 1 );
 	}
 	process.exit( 0 );
+} );
+
+child.on( 'error', ( err ) => {
+	console.error( 'WPXA Playground failed to start:', err );
+	process.exit( 1 );
 } );
 
 // Fallback readiness for CI when logs differ.

@@ -434,7 +434,8 @@ final class PublisherTest extends TestCase {
 		$publisher->on_transition_post_status( 'publish', 'draft', $post );
 
 		$this->assertSame( Meta::STATUS_FAILED, Meta::get( (int) $post->ID, Meta::STATUS ) );
-		$this->assertSame( 'Rate limited', Meta::get( (int) $post->ID, Meta::LAST_ERROR ) );
+		$this->assertStringContainsString( 'rate limit', strtolower( Meta::get( (int) $post->ID, Meta::LAST_ERROR ) ) );
+		$this->assertStringContainsString( '30', Meta::get( (int) $post->ID, Meta::LAST_ERROR ) );
 		$this->assertSame( '', Meta::get( (int) $post->ID, Meta::ARTICLE_ID ) );
 	}
 

@@ -239,7 +239,7 @@ final class Publisher {
 			return;
 		}
 		if ( isset( $_POST['wpxa_mode'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			Meta::set( $post_id, Meta::MODE, Meta::sanitize_mode( wp_unslash( (string) $_POST['wpxa_mode'] ) ) );
+			Meta::set( $post_id, Meta::MODE, Meta::sanitize_mode( sanitize_text_field( wp_unslash( (string) $_POST['wpxa_mode'] ) ) ) );
 		}
 		if ( isset( $_POST['wpxa_title'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			Meta::set( $post_id, Meta::TITLE, sanitize_text_field( wp_unslash( (string) $_POST['wpxa_title'] ) ) );

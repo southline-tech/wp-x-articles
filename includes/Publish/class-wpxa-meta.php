@@ -16,15 +16,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Meta {
 
-	public const MODE         = '_wpxa_mode';
-	public const TITLE        = '_wpxa_title';
-	public const ARTICLE_ID   = '_wpxa_article_id';
-	public const POST_ID      = '_wpxa_post_id';
-	public const ARTICLE_URL  = '_wpxa_article_url';
-	public const PUBLISHED_AT = '_wpxa_published_at';
-	public const STATUS       = '_wpxa_status';
-	public const LAST_ERROR   = '_wpxa_last_error';
-	public const LOCK         = '_wpxa_lock';
+	public const MODE            = '_wpxa_mode';
+	public const TITLE           = '_wpxa_title';
+	public const ARTICLE_ID      = '_wpxa_article_id';
+	public const POST_ID         = '_wpxa_post_id';
+	public const ARTICLE_URL     = '_wpxa_article_url';
+	public const PUBLISHED_AT    = '_wpxa_published_at';
+	public const STATUS          = '_wpxa_status';
+	public const LAST_ERROR      = '_wpxa_last_error';
+	public const LOCK            = '_wpxa_lock';
+	public const TEASER_POST_ID  = '_wpxa_teaser_post_id';
+	public const TEASER_URL      = '_wpxa_teaser_url';
+	public const COVER_MEDIA_ID  = '_wpxa_cover_media_id';
 
 	public const STATUS_DRAFT_CREATED = 'draft_created';
 	public const STATUS_PUBLISHED     = 'published';
@@ -71,12 +74,15 @@ final class Meta {
 		);
 
 		$readonly = array(
-			self::ARTICLE_ID   => 'string',
-			self::POST_ID      => 'string',
-			self::ARTICLE_URL  => 'string',
-			self::PUBLISHED_AT => 'string',
-			self::STATUS       => 'string',
-			self::LAST_ERROR   => 'string',
+			self::ARTICLE_ID     => 'string',
+			self::POST_ID        => 'string',
+			self::ARTICLE_URL    => 'string',
+			self::PUBLISHED_AT   => 'string',
+			self::STATUS         => 'string',
+			self::LAST_ERROR     => 'string',
+			self::TEASER_POST_ID => 'string',
+			self::TEASER_URL     => 'string',
+			self::COVER_MEDIA_ID => 'string',
 		);
 
 		foreach ( $editable as $key => $args ) {

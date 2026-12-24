@@ -268,6 +268,24 @@ abstract class TestCase extends PHPUnitTestCase {
 		Functions\when( 'wpautop' )->returnArg( 1 );
 		Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post' );
 		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		Functions\when( 'wp_delete_file' )->alias(
+			static function ( $file ) {
+				if ( is_string( $file ) && is_file( $file ) ) {
+					return unlink( $file );
+				}
+				return false;
+			}
+		);
+		Functions\when( 'sanitize_textarea_field' )->alias(
+			static function ( $value ) {
+				if ( ! is_string( $value ) ) {
+					$value = (string) $value;
+				}
+				$value = wp_check_invalid_utf8( $value );
+				return trim( strip_tags( $value ) );
+			}
+		);
+		Functions\when( 'esc_textarea' )->returnArg( 1 );
 	}
 
 	/**

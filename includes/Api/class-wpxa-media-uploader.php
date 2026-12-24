@@ -208,8 +208,7 @@ final class Media_Uploader {
 			return $this->chunked_upload( $upload_path, $media_category, $mime, $size );
 		} finally {
 			if ( null !== $temp_path && is_string( $temp_path ) && is_file( $temp_path ) && $temp_path !== $file_path ) {
-				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-				@unlink( $temp_path );
+				wp_delete_file( $temp_path );
 			}
 		}
 	}
@@ -447,8 +446,7 @@ final class Media_Uploader {
 
 		$new_size = filesize( $saved['path'] );
 		if ( false === $new_size || $new_size <= 0 ) {
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			@unlink( $saved['path'] );
+			wp_delete_file( $saved['path'] );
 			return null;
 		}
 
@@ -665,6 +663,10 @@ final class Media_Uploader {
 		update_post_meta( $attachment_id, '_wpxa_media_id', $media_id );
 		if ( $post_id > 0 ) {
 			update_post_meta( $post_id, '_wpxa_media_' . $attachment_id, $media_id );
+			// Cache as cover when this attachment is the post featured image.
+			if ( function_exists( 'get_post_thumbnail_id' ) && (int) get_post_thumbnail_id( $post_id ) === $attachment_id ) {
+				update_post_meta( $post_id, '_wpxa_cover_media_id', $media_id );
+			}
 		}
 	}
 }

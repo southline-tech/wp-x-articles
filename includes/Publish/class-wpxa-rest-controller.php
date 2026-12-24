@@ -26,10 +26,19 @@ final class Rest_Controller {
 	private Publisher $publisher;
 
 	/**
-	 * @param Publisher|null $publisher Publisher.
+	 * Teaser helper.
+	 *
+	 * @var Teaser
 	 */
-	public function __construct( ?Publisher $publisher = null ) {
+	private Teaser $teaser;
+
+	/**
+	 * @param Publisher|null $publisher Publisher.
+	 * @param Teaser|null    $teaser    Teaser.
+	 */
+	public function __construct( ?Publisher $publisher = null, ?Teaser $teaser = null ) {
 		$this->publisher = $publisher ?? new Publisher();
+		$this->teaser    = $teaser ?? new Teaser();
 	}
 
 	/**
@@ -110,6 +119,50 @@ final class Rest_Controller {
 				),
 			)
 		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/posts/(?P<id>\d+)/teaser',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'handle_teaser_preview' ),
+					'permission_callback' => array( $this, 'can_edit' ),
+					'args'                => array(
+						'id' => array(
+							'type'              => 'integer',
+							'required'          => true,
+							'sanitize_callback' => 'absint',
+						),
+					),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'handle_teaser_post' ),
+					'permission_callback' => array( $this, 'can_edit' ),
+					'args'                => array(
+						'id' => array(
+							'type'              => 'integer',
+							'required'          => true,
+							'sanitize_callback' => 'absint',
+						),
+						'text' => array(
+							'type'              => 'string',
+							'required'          => false,
+							'sanitize_callback' => 'sanitize_textarea_field',
+						),
+						'attach_image' => array(
+							'type'    => 'boolean',
+							'default' => false,
+						),
+						'confirm' => array(
+							'type'    => 'boolean',
+							'default' => false,
+						),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -162,16 +215,50 @@ final class Rest_Controller {
 		$id = (int) $request['id'];
 		return new \WP_REST_Response(
 			array(
-				'mode'         => Meta::get( $id, Meta::MODE ),
-				'title'        => Meta::get( $id, Meta::TITLE ),
-				'article_id'   => Meta::get( $id, Meta::ARTICLE_ID ),
-				'post_id'      => Meta::get( $id, Meta::POST_ID ),
-				'article_url'  => Meta::get( $id, Meta::ARTICLE_URL ),
-				'published_at' => Meta::get( $id, Meta::PUBLISHED_AT ),
-				'status'       => Meta::get( $id, Meta::STATUS ),
-				'last_error'   => Meta::get( $id, Meta::LAST_ERROR ),
+				'mode'           => Meta::get( $id, Meta::MODE ),
+				'title'          => Meta::get( $id, Meta::TITLE ),
+				'article_id'     => Meta::get( $id, Meta::ARTICLE_ID ),
+				'post_id'        => Meta::get( $id, Meta::POST_ID ),
+				'article_url'    => Meta::get( $id, Meta::ARTICLE_URL ),
+				'published_at'   => Meta::get( $id, Meta::PUBLISHED_AT ),
+				'status'         => Meta::get( $id, Meta::STATUS ),
+				'last_error'     => Meta::get( $id, Meta::LAST_ERROR ),
+				'teaser_post_id' => Meta::get( $id, Meta::TEASER_POST_ID ),
+				'teaser_url'     => Meta::get( $id, Meta::TEASER_URL ),
 			),
 			200
+		);
+	}
+
+	/**
+	 * Prefill teaser text + status for the editor.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function handle_teaser_preview( $request ) {
+		return $this->respond( $this->teaser->preview( (int) $request['id'] ) );
+	}
+
+	/**
+	 * Post a teaser to X (explicit editor action only).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function handle_teaser_post( $request ) {
+		$text = $request->get_param( 'text' );
+		if ( ! is_string( $text ) ) {
+			$text = '';
+		}
+
+		return $this->respond(
+			$this->teaser->post(
+				(int) $request['id'],
+				$text,
+				(bool) $request->get_param( 'attach_image' ),
+				(bool) $request->get_param( 'confirm' )
+			)
 		);
 	}
 
@@ -188,7 +275,7 @@ final class Rest_Controller {
 			if ( is_array( $data ) && isset( $data['status'] ) ) {
 				$status = (int) $data['status'];
 			}
-			if ( 'wpxa_locked' === $result->get_error_code() ) {
+			if ( 'wpxa_locked' === $result->get_error_code() || 'wpxa_teaser_already_posted' === $result->get_error_code() ) {
 				$status = 409;
 			}
 			if ( 'wpxa_not_connected' === $result->get_error_code() ) {

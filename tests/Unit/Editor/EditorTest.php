@@ -66,16 +66,17 @@ final class EditorTest extends TestCase {
 		$this->editor()->register_meta_box();
 
 		$this->assertNotEmpty( $this->meta_boxes );
-		$found = false;
+		$ids = array();
 		foreach ( $this->meta_boxes as $args ) {
-			$this->assertSame( 'wpxa_articles', $args[0] );
+			$ids[] = $args[0];
 			$this->assertArrayHasKey( 6, $args );
 			$this->assertIsArray( $args[6] );
 			$this->assertTrue( ! empty( $args[6]['__back_compat_meta_box'] ) );
-			$found = true;
 		}
-		$this->assertTrue( $found );
-		$this->assertCount( 2, $this->meta_boxes );
+		$this->assertContains( 'wpxa_articles', $ids );
+		$this->assertContains( 'wpxa_teaser', $ids );
+		// Two post types × articles + teaser panels.
+		$this->assertCount( 4, $this->meta_boxes );
 	}
 
 	public function test_save_meta_box_skips_gutenberg_meta_box_loader(): void {

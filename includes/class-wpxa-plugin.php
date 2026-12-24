@@ -63,11 +63,7 @@ final class Plugin {
 	 * Boot runtime hooks.
 	 */
 	public function boot(): void {
-		load_plugin_textdomain(
-			'wp-x-articles',
-			false,
-			dirname( WPXA_BASENAME ) . '/languages'
-		);
+		// Translations are auto-loaded by WordPress.org since WP 4.6; no load_plugin_textdomain().
 
 		add_action( 'init', array( Meta::class, 'register' ) );
 

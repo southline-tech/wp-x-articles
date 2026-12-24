@@ -1,10 +1,10 @@
 === WP X Articles ===
-Contributors: southlinetech
+Contributors: radiancelux
 Tags: x, twitter, articles, publishing, social
 Requires at least: 6.4
-Tested up to: 6.7
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,10 +22,12 @@ Features:
 * Gutenberg and Classic content converted to X DraftJS `content_state`
 * Per-post mode: Publish, Draft, Skip, or inherit the site default
 * Block Editor sidebar and Classic Editor meta box with manual “Publish to X Articles now”
+* Draft-first single-post X teaser with live weighted character counter and optional featured image
 * Works with WordPress scheduled posts (`future` → `publish`)
 * Idempotency so updating an already-published post never creates a second X Article
 * Optional “Read & Discuss on X” block and `[wpxa_read_on_x]` shortcode
 * First-class compatibility with [KH Author Suite](https://github.com/radiancelux/kh-author-suite) `kh_short_story` posts (TOC parents skipped by default)
+* Clean Pro extension hooks (`wpxa_accounts`, `wpxa_resolve_account`, `wpxa_editor_panels`, `wpxa_settings_tabs`) with zero locked code
 
 == Installation ==
 
@@ -46,7 +48,11 @@ OAuth credentials and tokens for your connected account, plus the article title,
 
 = Will edits on WordPress update the X Article? =
 
-Not in v1.0.0. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
+Not in v1.1.0. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
+
+= Does the X teaser post automatically? =
+
+No. The teaser panel prefills editable text, but nothing is sent until you click **Post teaser to X**.
 
 = Does it work with KH Author Suite? =
 
@@ -60,10 +66,19 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 
 == Changelog ==
 
+= 1.1.0 =
+* Free single-post X teaser in Gutenberg sidebar and Classic metabox (draft-first, weighted 280-char counter, optional featured image, duplicate confirmation).
+* WordPress.org Plugin Check 2.2.0 fixes: `wp_delete_file()`, sanitized `$_POST['wpxa_mode']`, removed deprecated `load_plugin_textdomain()`, clearer 402/429 errors, dismissible OAuth expiry notice.
+* Pro extension hooks: `wpxa_accounts`, `wpxa_resolve_account`, `wpxa_editor_panels`, `wpxa_settings_tabs` (open-core; no paid/locked code).
+* Tested up to WordPress 7.2.
+
 = 1.0.0 =
 * Initial release: OAuth PKCE, content converter, publish flow, editor UI, cross-link, KH Author Suite compatibility, Playground E2E harness.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds draft-first X teasers, Plugin Check fixes, and Pro extension hooks.
 
 = 1.0.0 =
 Initial release.

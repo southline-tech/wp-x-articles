@@ -1,6 +1,7 @@
 .DS_Store
 node_modules/
 vendor/
+composer.phar
 dist/
 test-results/
 playwright-report/

@@ -189,7 +189,8 @@ final class ApiClientTest extends TestCase {
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$data = $result->get_error_data();
 		$this->assertSame( 429, $data['status'] );
-		$this->assertSame( 'Rate limited', $data['detail'] );
+		$this->assertStringContainsString( 'rate limit', strtolower( (string) $data['detail'] ) );
+		$this->assertStringContainsString( '30', (string) $data['detail'] );
 		$this->assertSame( '30', $data['retry_after'] );
 	}
 
