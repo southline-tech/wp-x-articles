@@ -162,6 +162,21 @@ final class Media_Uploader {
 	 * @return array{media_id:string,media_category:string}|\WP_Error
 	 */
 	public function upload_file( string $file_path, string $media_category = self::MEDIA_CATEGORY, string $mime = '' ) {
+		/**
+		 * Short-circuit a media upload before Token_Store auth.
+		 *
+		 * Return a non-null value (media result array or WP_Error) to skip the
+		 * free plugin upload path. Return null to fall through.
+		 *
+		 * @param array{media_id:string,media_category:string}|\WP_Error|null $pre             Short-circuit result or null.
+		 * @param string                                                      $file_path       Absolute filesystem path.
+		 * @param string                                                      $media_category  Media category.
+		 */
+		$pre = apply_filters( 'wpxa_pre_media_upload', null, $file_path, $media_category );
+		if ( null !== $pre ) {
+			return $pre;
+		}
+
 		if ( ! is_readable( $file_path ) ) {
 			return new \WP_Error( 'wpxa_media_unreadable', __( 'Media file is not readable.', 'x-articles-publisher' ) );
 		}

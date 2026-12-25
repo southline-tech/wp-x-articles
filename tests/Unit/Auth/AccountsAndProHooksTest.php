@@ -178,6 +178,34 @@ final class AccountsAndProHooksTest extends TestCase {
 		$this->assertSame( 'wpxa_not_connected', $result->get_error_code() );
 	}
 
+	public function test_is_connected_when_wpxa_accounts_provides_account_without_tokens(): void {
+		$store = new Token_Store( new Crypto() );
+		$store->clear();
+		$this->assertFalse( $store->is_connected() );
+		$this->assertFalse( Accounts::is_connected() );
+
+		add_filter(
+			'wpxa_accounts',
+			static function ( array $accounts ) {
+				$accounts[] = array(
+					'id'         => 'managed-1',
+					'username'   => 'pro_managed',
+					'label'      => '@pro_managed',
+					'is_default' => true,
+				);
+				return $accounts;
+			}
+		);
+
+		$this->assertTrue( Accounts::is_connected() );
+		$accounts = Accounts::list();
+		$this->assertCount( 1, $accounts );
+		$this->assertSame( 'managed-1', $accounts[0]['id'] );
+		// Token_Store remains empty / unchanged for free single-account path.
+		$this->assertFalse( $store->is_connected() );
+		$this->assertSame( '', $store->get()['access_token'] );
+	}
+
 	public function test_resolve_unknown_account_id_errors(): void {
 		$store = new Token_Store( new Crypto() );
 		$store->save(

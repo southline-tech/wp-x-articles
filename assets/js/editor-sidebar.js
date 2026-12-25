@@ -128,12 +128,25 @@
 
 		/**
 		 * Atomically merge meta keys so sequential updates cannot clobber each other.
+		 * Skips editPost when every patched value already matches current meta (avoids
+		 * dirtying published posts on Mode SelectControl mount / no-op toggles).
 		 *
 		 * @param {Object} patch Meta keys to merge.
 		 */
 		function updateMetaBatch( patch ) {
 			var current =
 				( select( 'core/editor' ).getEditedPostAttribute( 'meta' ) ) || meta || {};
+			var changed = false;
+			var keys = Object.keys( patch );
+			for ( var i = 0; i < keys.length; i++ ) {
+				if ( current[ keys[ i ] ] !== patch[ keys[ i ] ] ) {
+					changed = true;
+					break;
+				}
+			}
+			if ( ! changed ) {
+				return;
+			}
 			editPost( { meta: Object.assign( {}, current, patch ) } );
 		}
 
@@ -206,6 +219,9 @@
 					{ label: i18n.skip || 'Skip', value: 'skip' },
 				],
 				onChange: function ( value ) {
+					if ( value === mode ) {
+						return;
+					}
 					updateMeta( '_wpxa_mode', value );
 				},
 			} ),

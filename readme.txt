@@ -4,7 +4,7 @@ Tags: x, twitter, articles, publishing, social
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,7 +27,7 @@ Features:
 * Idempotency so updating an already-published post never creates a second X Article
 * Optional “Read & Discuss on X” block and `[wpxa_read_on_x]` shortcode
 * First-class compatibility with [KH Author Suite](https://github.com/radiancelux/kh-author-suite) `kh_short_story` posts (TOC parents skipped by default)
-* Clean Pro extension hooks (`wpxa_accounts`, `wpxa_resolve_account`, `wpxa_editor_panels`, `wpxa_settings_tabs`) with zero locked code
+* Clean Pro extension hooks (`wpxa_accounts`, `wpxa_resolve_account`, `wpxa_pre_api_request`, `wpxa_pre_media_upload`, `wpxa_editor_panels`, `wpxa_settings_tabs`) with zero locked code
 
 == Installation ==
 
@@ -48,7 +48,7 @@ OAuth credentials and tokens for your connected account, plus the article title,
 
 = Will edits on WordPress update the X Article? =
 
-Not in v1.1.0. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
+Not in v1.1.1. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
 
 = Does the X teaser post automatically? =
 
@@ -66,6 +66,12 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 
 == Changelog ==
 
+= 1.1.1 =
+* Add-on transport hooks: `wpxa_pre_api_request` and `wpxa_pre_media_upload` short-circuit free Token_Store auth for Managed/BYO accounts.
+* Connection status (Settings, Editor, REST `/status`) treats non-empty `wpxa_accounts` as connected.
+* Release ZIP asserts `blocks/read-on-x/block.js` is packaged.
+* Editor Mode dropdown no longer dirties published posts on no-op / mount updates.
+
 = 1.1.0 =
 * Renamed plugin to **X Articles Publisher** (slug `x-articles-publisher`) to clear WordPress.org Plugin Check trademarked-term warnings for “wp”.
 * Free single-post X teaser in Gutenberg sidebar and Classic metabox (draft-first, weighted 280-char counter, optional featured image, duplicate confirmation).
@@ -77,6 +83,9 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 * Initial release: OAuth PKCE, content converter, publish flow, editor UI, cross-link, KH Author Suite compatibility, Playground E2E harness.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Dogfood fixes: add-on transport hooks, account-aware connection status, ZIP block packaging, Mode dropdown dirty-state fix.
 
 = 1.1.0 =
 Adds draft-first X teasers, Plugin Check fixes, and Pro extension hooks.

@@ -130,13 +130,32 @@ final class Client {
 	/**
 	 * Perform a Bearer-authenticated JSON request.
 	 *
-	 * @param string                    $method        HTTP method.
-	 * @param string                    $path          Path beginning with /2/.
-	 * @param array<string,mixed>|null  $json_body     JSON body or null.
-	 * @param int                       $expect_status Expected success status.
+	 * @param string                   $method        HTTP method.
+	 * @param string                   $path          Path beginning with /2/.
+	 * @param array<string,mixed>|null $json_body     JSON body or null.
+	 * @param int                      $expect_status Expected success status.
+	 * @param array<string,mixed>      $context       Optional request context for add-ons.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	private function authorized_json( string $method, string $path, ?array $json_body, int $expect_status ) {
+	private function authorized_json( string $method, string $path, ?array $json_body, int $expect_status, array $context = array() ) {
+		/**
+		 * Short-circuit an authenticated X API JSON request.
+		 *
+		 * Return a non-null value (response array or WP_Error) to skip the free
+		 * plugin Token_Store transport. Return null to fall through.
+		 *
+		 * @param array<string,mixed>|\WP_Error|null $pre            Short-circuit result or null.
+		 * @param string                             $method         HTTP method.
+		 * @param string                             $path           Path beginning with /2/.
+		 * @param array<string,mixed>|null           $json_body      JSON body or null.
+		 * @param int                                $expect_status  Expected success status.
+		 * @param array<string,mixed>                $context        Optional request context.
+		 */
+		$pre = apply_filters( 'wpxa_pre_api_request', null, $method, $path, $json_body, $expect_status, $context );
+		if ( null !== $pre ) {
+			return $pre;
+		}
+
 		if ( $this->oauth ) {
 			$fresh = $this->oauth->ensure_fresh_access_token();
 			if ( is_wp_error( $fresh ) ) {

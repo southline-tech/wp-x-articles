@@ -8,6 +8,7 @@
 namespace WPXA\Editor;
 
 use WPXA\Admin\Settings;
+use WPXA\Auth\Accounts;
 use WPXA\Publish\Meta;
 use WPXA\Publish\Rest_Controller;
 use WPXA\Publish\Teaser;
@@ -375,6 +376,8 @@ final class Editor {
 				'restNamespace' => Rest_Controller::NAMESPACE,
 				'postTypes'     => $this->enabled_post_types(),
 				'defaultMode'   => (string) ( $this->settings->get()['default_mode'] ?? 'manual' ),
+				'connected'     => Accounts::is_connected(),
+				'accounts'      => Accounts::list(),
 				'panels'        => array_values( $this->editor_panels( $post_id ) ),
 				'teaser'        => array(
 					'maxLength' => Teaser::MAX_WEIGHTED_LENGTH,

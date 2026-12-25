@@ -7,6 +7,8 @@
 
 namespace WPXA\Publish;
 
+use WPXA\Auth\Accounts;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -251,6 +253,8 @@ final class Rest_Controller {
 				'last_error'     => Meta::get( $id, Meta::LAST_ERROR ),
 				'teaser_post_id' => Meta::get( $id, Meta::TEASER_POST_ID ),
 				'teaser_url'     => Meta::get( $id, Meta::TEASER_URL ),
+				'connected'      => Accounts::is_connected(),
+				'accounts'       => Accounts::list(),
 			),
 			200
 		);
