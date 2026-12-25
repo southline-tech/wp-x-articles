@@ -157,12 +157,21 @@ final class Editor {
 	public function render_meta_box( \WP_Post $post ): void {
 		wp_nonce_field( 'wpxa_save_meta', 'wpxa_meta_nonce' );
 
-		$mode       = Meta::get( (int) $post->ID, Meta::MODE );
-		$title      = Meta::get( (int) $post->ID, Meta::TITLE );
-		$status     = Meta::get( (int) $post->ID, Meta::STATUS );
-		$url        = Meta::get( (int) $post->ID, Meta::ARTICLE_URL );
-		$error      = Meta::get( (int) $post->ID, Meta::LAST_ERROR );
-		$article_id = Meta::get( (int) $post->ID, Meta::ARTICLE_ID );
+		$mode            = Meta::get( (int) $post->ID, Meta::MODE );
+		$title           = Meta::get( (int) $post->ID, Meta::TITLE );
+		$status          = Meta::get( (int) $post->ID, Meta::STATUS );
+		$url             = Meta::get( (int) $post->ID, Meta::ARTICLE_URL );
+		$error           = Meta::get( (int) $post->ID, Meta::LAST_ERROR );
+		$article_id      = Meta::get( (int) $post->ID, Meta::ARTICLE_ID );
+		$notices         = Meta::get_notices( (int) $post->ID );
+		$cover_media_id  = Meta::get( (int) $post->ID, Meta::COVER_MEDIA_ID );
+		$cover_expected  = (int) get_post_thumbnail_id( $post ) > 0;
+		$cover_attached  = '' !== $cover_media_id;
+		$connected       = Accounts::is_connected();
+		// Hide stale "Not connected to X" once an account (Token_Store or Pro) is available.
+		$show_error      = '' !== $error && ! ( $connected && $this->is_not_connected_message( $error ) );
+		$show_cover_warn = ( $cover_expected && ! $cover_attached && Meta::STATUS_DRAFT_CREATED === $status )
+			|| ( ! empty( $notices ) && Meta::STATUS_DRAFT_CREATED === $status );
 		?>
 		<p>
 			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'x-articles-publisher' ); ?></strong></label><br />
@@ -195,10 +204,31 @@ final class Editor {
 				</a>
 			</p>
 		<?php endif; ?>
-		<?php if ( '' !== $error ) : ?>
+		<?php if ( $show_error ) : ?>
 			<p class="wpxa-last-error" style="color:#b32d2e;">
 				<?php echo esc_html( $error ); ?>
 			</p>
+		<?php endif; ?>
+		<?php if ( $show_cover_warn ) : ?>
+			<div class="notice notice-warning inline wpxa-cover-warning" style="margin:8px 0;">
+				<p>
+					<?php
+					echo esc_html__(
+						'X draft created (without cover image). The featured image could not be uploaded to X.',
+						'x-articles-publisher'
+					);
+					?>
+				</p>
+				<?php foreach ( $notices as $notice ) : ?>
+					<p><?php echo esc_html( $notice ); ?></p>
+				<?php endforeach; ?>
+			</div>
+		<?php elseif ( ! empty( $notices ) ) : ?>
+			<div class="notice notice-warning inline wpxa-notices" style="margin:8px 0;">
+				<?php foreach ( $notices as $notice ) : ?>
+					<p><?php echo esc_html( $notice ); ?></p>
+				<?php endforeach; ?>
+			</div>
 		<?php endif; ?>
 		<p class="wpxa-classic-actions">
 			<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
@@ -210,6 +240,15 @@ final class Editor {
 			<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
 				<button type="button" class="button wpxa-action" data-wpxa-action="publish-draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
 					<?php echo esc_html__( 'Publish existing X draft', 'x-articles-publisher' ); ?>
+				</button>
+				<button
+					type="button"
+					class="button wpxa-action"
+					data-wpxa-action="draft"
+					data-wpxa-force="1"
+					data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
+				>
+					<?php echo esc_html__( 'Reset draft link to retry', 'x-articles-publisher' ); ?>
 				</button>
 			<?php endif; ?>
 		</p>
@@ -477,6 +516,9 @@ final class Editor {
 			'teaserConfirm'      => __( 'A teaser was already posted for this post. Post another teaser?', 'x-articles-publisher' ),
 			'teaserRepostNote'   => __( 'Posting again requires confirmation.', 'x-articles-publisher' ),
 			'teaserTooLong'      => __( 'Teaser exceeds the 280 character weighted limit.', 'x-articles-publisher' ),
+			'coverMissing'       => __( 'X draft created (without cover image). The featured image could not be uploaded to X.', 'x-articles-publisher' ),
+			'resetDraft'         => __( 'Reset draft link to retry', 'x-articles-publisher' ),
+			'resetDraftConfirm'  => __( 'Clear the stored X draft link and create a new draft? This does not delete the draft on X.', 'x-articles-publisher' ),
 		);
 	}
 
@@ -493,5 +535,14 @@ final class Editor {
 			Meta::STATUS_SKIPPED       => __( 'Skipped', 'x-articles-publisher' ),
 		);
 		return $map[ $status ] ?? __( 'Not sent', 'x-articles-publisher' );
+	}
+
+	/**
+	 * Whether an error message is the stale "Not connected to X" failure.
+	 *
+	 * @param string $message Error message.
+	 */
+	private function is_not_connected_message( string $message ): bool {
+		return false !== stripos( $message, 'Not connected to X' );
 	}
 }

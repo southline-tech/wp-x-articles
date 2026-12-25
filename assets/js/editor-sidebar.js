@@ -39,6 +39,10 @@
 		{ id: 'articles', title: i18n.panelTitle || 'X Articles Publisher', enabled: true },
 		{ id: 'teaser', title: i18n.teaserPanelTitle || 'X Teaser', enabled: true },
 	];
+	var bootAccounts = ( window.wpxaEditor && window.wpxaEditor.accounts ) || [];
+	var bootConnected =
+		!! ( window.wpxaEditor && window.wpxaEditor.connected ) ||
+		( Array.isArray( bootAccounts ) && bootAccounts.length > 0 );
 
 	function statusLabel( status ) {
 		switch ( status ) {
@@ -73,6 +77,10 @@
 		);
 	}
 
+	function isNotConnectedMessage( message ) {
+		return typeof message === 'string' && /not connected to x/i.test( message );
+	}
+
 	function panelEnabled( id ) {
 		for ( var i = 0; i < panelsCfg.length; i++ ) {
 			if ( panelsCfg[ i ].id === id ) {
@@ -91,6 +99,28 @@
 		return fallback;
 	}
 
+	function parseNoticesMeta( raw ) {
+		if ( Array.isArray( raw ) ) {
+			return raw.filter( function ( n ) {
+				return typeof n === 'string' && n !== '';
+			} );
+		}
+		if ( typeof raw !== 'string' || raw === '' ) {
+			return [];
+		}
+		try {
+			var parsed = JSON.parse( raw );
+			if ( Array.isArray( parsed ) ) {
+				return parsed.filter( function ( n ) {
+					return typeof n === 'string' && n !== '';
+				} );
+			}
+		} catch ( e ) {
+			// Ignore invalid JSON from meta.
+		}
+		return [];
+	}
+
 	function ArticlesPanel() {
 		var postId = useSelect( function ( selectStore ) {
 			return selectStore( 'core/editor' ).getCurrentPostId();
@@ -100,14 +130,41 @@
 			return selectStore( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
 		}, [] );
 
+		var featuredMedia = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getEditedPostAttribute( 'featured_media' ) || 0;
+		}, [] );
+
 		var editPost = useDispatch( 'core/editor' ).editPost;
 
 		var mode = typeof meta._wpxa_mode === 'string' ? meta._wpxa_mode : '';
 		var title = typeof meta._wpxa_title === 'string' ? meta._wpxa_title : '';
-		var status = typeof meta._wpxa_status === 'string' ? meta._wpxa_status : '';
-		var articleUrl = typeof meta._wpxa_article_url === 'string' ? meta._wpxa_article_url : '';
-		var lastError = typeof meta._wpxa_last_error === 'string' ? meta._wpxa_last_error : '';
-		var articleId = typeof meta._wpxa_article_id === 'string' ? meta._wpxa_article_id : '';
+		var metaStatus = typeof meta._wpxa_status === 'string' ? meta._wpxa_status : '';
+		var metaArticleUrl = typeof meta._wpxa_article_url === 'string' ? meta._wpxa_article_url : '';
+		var metaLastError = typeof meta._wpxa_last_error === 'string' ? meta._wpxa_last_error : '';
+		var metaArticleId = typeof meta._wpxa_article_id === 'string' ? meta._wpxa_article_id : '';
+		var metaCoverId = typeof meta._wpxa_cover_media_id === 'string' ? meta._wpxa_cover_media_id : '';
+		var metaNotices = parseNoticesMeta( meta._wpxa_last_notices );
+
+		// Server-written status lives in React state so Create X Draft / Publish
+		// do not call editPost({ meta }) and dirty the post / enable Undo.
+		var statusState = useState( metaStatus );
+		var status = statusState[ 0 ];
+		var setStatus = statusState[ 1 ];
+		var articleUrlState = useState( metaArticleUrl );
+		var articleUrl = articleUrlState[ 0 ];
+		var setArticleUrl = articleUrlState[ 1 ];
+		var articleIdState = useState( metaArticleId );
+		var articleId = articleIdState[ 0 ];
+		var setArticleId = articleIdState[ 1 ];
+		var noticesState = useState( metaNotices );
+		var notices = noticesState[ 0 ];
+		var setNotices = noticesState[ 1 ];
+		var coverExpectedState = useState( !! featuredMedia );
+		var coverExpected = coverExpectedState[ 0 ];
+		var setCoverExpected = coverExpectedState[ 1 ];
+		var coverAttachedState = useState( !! metaCoverId );
+		var coverAttached = coverAttachedState[ 0 ];
+		var setCoverAttached = coverAttachedState[ 1 ];
 
 		var busyState = useState( false );
 		var busy = busyState[ 0 ];
@@ -118,18 +175,67 @@
 		var errorState = useState( '' );
 		var error = errorState[ 0 ];
 		var setError = errorState[ 1 ];
+		var warningState = useState( '' );
+		var warning = warningState[ 0 ];
+		var setWarning = warningState[ 1 ];
 
 		useEffect(
 			function () {
-				setError( lastError || '' );
+				setStatus( metaStatus );
+				setArticleUrl( metaArticleUrl );
+				setArticleId( metaArticleId );
+				setNotices( metaNotices );
+				setCoverAttached( !! metaCoverId );
 			},
-			[ lastError ]
+			[ metaStatus, metaArticleUrl, metaArticleId, metaCoverId, meta._wpxa_last_notices ]
+		);
+
+		useEffect(
+			function () {
+				setCoverExpected( !! featuredMedia );
+			},
+			[ featuredMedia ]
+		);
+
+		useEffect(
+			function () {
+				if ( bootConnected && isNotConnectedMessage( metaLastError ) ) {
+					setError( '' );
+					return;
+				}
+				setError( metaLastError || '' );
+			},
+			[ metaLastError ]
+		);
+
+		useEffect(
+			function () {
+				if ( ( coverExpected && ! coverAttached && status === 'draft_created' ) || notices.length ) {
+					var parts = [];
+					if ( coverExpected && ! coverAttached && status === 'draft_created' ) {
+						parts.push(
+							i18n.coverMissing ||
+								'X draft created (without cover image). The featured image could not be uploaded to X.'
+						);
+					}
+					for ( var i = 0; i < notices.length; i++ ) {
+						if ( parts.indexOf( notices[ i ] ) === -1 ) {
+							parts.push( notices[ i ] );
+						}
+					}
+					setWarning( parts.join( ' ' ) );
+				} else {
+					setWarning( '' );
+				}
+			},
+			[ coverExpected, coverAttached, status, notices ]
 		);
 
 		/**
-		 * Atomically merge meta keys so sequential updates cannot clobber each other.
+		 * Atomically merge editable meta keys so sequential updates cannot clobber each other.
 		 * Skips editPost when every patched value already matches current meta (avoids
 		 * dirtying published posts on Mode SelectControl mount / no-op toggles).
+		 * Only for user-editable fields (_wpxa_mode, _wpxa_title) — never server status.
 		 *
 		 * @param {Object} patch Meta keys to merge.
 		 */
@@ -156,35 +262,74 @@
 			updateMetaBatch( next );
 		}
 
-		function runAction( action ) {
+		/**
+		 * Apply server action result into local display state only (no editPost / Undo).
+		 *
+		 * @param {Object} result REST result.
+		 */
+		function applyActionResult( result ) {
+			if ( ! result ) {
+				return;
+			}
+			if ( result.status ) {
+				setStatus( result.status );
+			}
+			if ( typeof result.article_url === 'string' ) {
+				setArticleUrl( result.article_url );
+			}
+			if ( typeof result.article_id === 'string' ) {
+				setArticleId( result.article_id );
+			}
+			if ( Array.isArray( result.notices ) ) {
+				setNotices( result.notices );
+			} else {
+				setNotices( [] );
+			}
+			if ( typeof result.cover_expected === 'boolean' ) {
+				setCoverExpected( result.cover_expected );
+			}
+			if ( typeof result.cover_attached === 'boolean' ) {
+				setCoverAttached( result.cover_attached );
+			}
+			setError( '' );
+		}
+
+		function runAction( action, options ) {
 			if ( ! postId || busy ) {
 				return;
 			}
+			options = options || {};
+			var force = !! options.force;
+
+			if ( force ) {
+				var confirmMsg =
+					i18n.resetDraftConfirm ||
+					'Clear the stored X draft link and create a new draft? This does not delete the draft on X.';
+				if ( ! window.confirm( confirmMsg ) ) {
+					return;
+				}
+			}
+
 			setBusy( true );
 			setMessage( i18n.working || 'Working…' );
 			setError( '' );
+			setWarning( '' );
 
-			apiFetch( {
+			var fetchOpts = {
 				path: '/' + restNamespace + '/posts/' + postId + '/' + action,
 				method: 'POST',
-			} )
+			};
+			if ( force && action === 'draft' ) {
+				fetchOpts.data = { force: true };
+			}
+
+			apiFetch( fetchOpts )
 				.then( function ( result ) {
 					setBusy( false );
 					setMessage( ( result && result.message ) || '' );
-					var patch = { _wpxa_last_error: '' };
-					if ( result && result.article_url ) {
-						patch._wpxa_article_url = result.article_url;
-					}
-					if ( result && result.article_id ) {
-						patch._wpxa_article_id = result.article_id;
-					}
-					if ( result && result.status ) {
-						patch._wpxa_status = result.status;
-					}
-					if ( result && result.post_id ) {
-						patch._wpxa_post_id = result.post_id;
-					}
-					updateMetaBatch( patch );
+					applyActionResult( result );
+					// Intentionally do not call editPost / updateMetaBatch for
+					// server-written status meta (_wpxa_status, _wpxa_article_id, …).
 				} )
 				.catch( function ( err ) {
 					setBusy( false );
@@ -194,13 +339,19 @@
 						( err && err.data && err.data.detail ) ||
 						i18n.error ||
 						'Request failed.';
+					if ( bootConnected && isNotConnectedMessage( msg ) ) {
+						setError( '' );
+						setMessage( msg );
+						return;
+					}
 					setError( msg );
-					updateMetaBatch( {
-						_wpxa_last_error: msg,
-						_wpxa_status: 'failed',
-					} );
+					setStatus( 'failed' );
 				} );
 		}
+
+		var showCoverWarning =
+			( coverExpected && ! coverAttached && status === 'draft_created' ) ||
+			( notices && notices.length > 0 );
 
 		return el(
 			PluginDocumentSettingPanel,
@@ -257,7 +408,21 @@
 				  )
 				: null,
 			error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
-			message && ! error ? el( Notice, { status: 'success', isDismissible: false }, message ) : null,
+			showCoverWarning || warning
+				? el(
+						Notice,
+						{ status: 'warning', isDismissible: false, className: 'wpxa-cover-warning' },
+						warning ||
+							i18n.coverMissing ||
+							'X draft created (without cover image). The featured image could not be uploaded to X.'
+				  )
+				: null,
+			message && ! error && ! showCoverWarning
+				? el( Notice, { status: 'success', isDismissible: false }, message )
+				: null,
+			message && ! error && showCoverWarning
+				? el( Notice, { status: 'warning', isDismissible: false }, message )
+				: null,
 			el(
 				'div',
 				{ className: 'wpxa-editor-actions' },
@@ -297,6 +462,19 @@
 							i18n.publishDraft || 'Publish existing X draft'
 					  )
 					: null,
+				articleId && status === 'draft_created'
+					? el(
+							Button,
+							{
+								isSecondary: true,
+								disabled: busy,
+								onClick: function () {
+									runAction( 'draft', { force: true } );
+								},
+							},
+							i18n.resetDraft || 'Reset draft link to retry'
+					  )
+					: null,
 				busy ? el( Spinner, null ) : null
 			)
 		);
@@ -315,10 +493,15 @@
 			return selectStore( 'core/editor' ).getEditedPostAttribute( 'featured_media' ) || 0;
 		}, [] );
 
-		var editPost = useDispatch( 'core/editor' ).editPost;
+		var metaTeaserPostId = typeof meta._wpxa_teaser_post_id === 'string' ? meta._wpxa_teaser_post_id : '';
+		var metaTeaserUrl = typeof meta._wpxa_teaser_url === 'string' ? meta._wpxa_teaser_url : '';
 
-		var teaserPostId = typeof meta._wpxa_teaser_post_id === 'string' ? meta._wpxa_teaser_post_id : '';
-		var teaserUrl = typeof meta._wpxa_teaser_url === 'string' ? meta._wpxa_teaser_url : '';
+		var teaserPostIdState = useState( metaTeaserPostId );
+		var teaserPostId = teaserPostIdState[ 0 ];
+		var setTeaserPostId = teaserPostIdState[ 1 ];
+		var teaserUrlState = useState( metaTeaserUrl );
+		var teaserUrl = teaserUrlState[ 0 ];
+		var setTeaserUrl = teaserUrlState[ 1 ];
 
 		var textState = useState( '' );
 		var text = textState[ 0 ];
@@ -341,6 +524,14 @@
 
 		useEffect(
 			function () {
+				setTeaserPostId( metaTeaserPostId );
+				setTeaserUrl( metaTeaserUrl );
+			},
+			[ metaTeaserPostId, metaTeaserUrl ]
+		);
+
+		useEffect(
+			function () {
 				if ( ! postId || loaded ) {
 					return;
 				}
@@ -354,16 +545,8 @@
 							setText( result.text );
 						}
 						if ( result && result.teaser_post_id ) {
-							editPost( {
-								meta: Object.assign(
-									{},
-									select( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {},
-									{
-										_wpxa_teaser_post_id: result.teaser_post_id,
-										_wpxa_teaser_url: result.teaser_url || '',
-									}
-								),
-							} );
+							setTeaserPostId( result.teaser_post_id );
+							setTeaserUrl( result.teaser_url || '' );
 						}
 					} )
 					.catch( function () {
@@ -375,12 +558,6 @@
 
 		var count = weightedLength( text );
 		var over = count > maxLength;
-
-		function updateMetaBatch( patch ) {
-			var current =
-				( select( 'core/editor' ).getEditedPostAttribute( 'meta' ) ) || meta || {};
-			editPost( { meta: Object.assign( {}, current, patch ) } );
-		}
 
 		function postTeaser( confirm ) {
 			if ( ! postId || busy ) {
@@ -418,10 +595,8 @@
 				.then( function ( result ) {
 					setBusy( false );
 					setMessage( ( result && result.message ) || '' );
-					updateMetaBatch( {
-						_wpxa_teaser_post_id: ( result && result.teaser_post_id ) || '',
-						_wpxa_teaser_url: ( result && result.teaser_url ) || '',
-					} );
+					setTeaserPostId( ( result && result.teaser_post_id ) || '' );
+					setTeaserUrl( ( result && result.teaser_url ) || '' );
 				} )
 				.catch( function ( err ) {
 					setBusy( false );

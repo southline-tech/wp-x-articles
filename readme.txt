@@ -4,7 +4,7 @@ Tags: x, twitter, articles, publishing, social
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,7 +48,7 @@ OAuth credentials and tokens for your connected account, plus the article title,
 
 = Will edits on WordPress update the X Article? =
 
-Not in v1.1.1. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
+Not in v1.1.2. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
 
 = Does the X teaser post automatically? =
 
@@ -65,6 +65,13 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 3. Front-end “Read & Discuss on X” cross-link
 
 == Changelog ==
+
+= 1.1.2 =
+* Surface cover/media upload failures: Publisher and REST return `notices`, `cover_expected`, and `cover_attached`; editor shows a warning when a draft is created without its cover.
+* Persist sanitized `_wpxa_last_notices` and log media upload errors when `WP_DEBUG` is on (tokens redacted).
+* “Reset draft link to retry” (`force` on `/draft`) recreates a draft when status is `draft_created` only — never overwrites a published article.
+* Gutenberg sidebar no longer calls `editPost` for server-written status meta after Create X Draft / Publish (fixes dirty state and Undo).
+* Hide stale “Not connected to X” failure when an account is connected (including Pro Managed/BYO via `wpxa_accounts`).
 
 = 1.1.1 =
 * Add-on transport hooks: `wpxa_pre_api_request` and `wpxa_pre_media_upload` short-circuit free Token_Store auth for Managed/BYO accounts.

@@ -564,6 +564,121 @@ final class PublisherTest extends TestCase {
 		$this->assertNotEmpty( $this->actions['init'] ?? array() );
 	}
 
+	public function test_run_returns_cover_attached_when_cover_upload_succeeds(): void {
+		$cover_path = $this->make_png( 'cover-ok.png' );
+		Functions\when( 'get_attached_file' )->justReturn( $cover_path );
+		Functions\when( 'get_post_mime_type' )->justReturn( 'image/png' );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 100 );
+		Functions\when( 'has_blocks' )->justReturn( false );
+
+		list( $publisher ) = $this->make_publisher( array( 'default_mode' => 'draft' ) );
+		$post = $this->make_post( array( 'post_content' => '<p>With cover</p>' ) );
+
+		$result = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $result );
+		$this->assertTrue( $result['ok'] );
+		$this->assertTrue( $result['cover_expected'] );
+		$this->assertTrue( $result['cover_attached'] );
+		$this->assertIsArray( $result['notices'] );
+		$this->assertSame( 'X draft created.', $result['message'] );
+		$this->assertNotSame( '', Meta::get( (int) $post->ID, Meta::COVER_MEDIA_ID ) );
+		$this->assertSame( array(), Meta::get_notices( (int) $post->ID ) );
+	}
+
+	public function test_run_returns_cover_notices_when_cover_upload_fails(): void {
+		Functions\when( 'get_attached_file' )->justReturn( false );
+		Functions\when( 'get_post_mime_type' )->justReturn( 'image/png' );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 100 );
+		Functions\when( 'has_blocks' )->justReturn( false );
+
+		list( $publisher, $transport ) = $this->make_publisher( array( 'default_mode' => 'draft' ) );
+		$post = $this->make_post( array( 'post_content' => '<p>Missing cover file</p>' ) );
+
+		$result = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $result );
+		$this->assertTrue( $result['ok'] );
+		$this->assertTrue( $result['cover_expected'] );
+		$this->assertFalse( $result['cover_attached'] );
+		$this->assertNotEmpty( $result['notices'] );
+		$this->assertStringContainsString( 'without cover image', (string) $result['message'] );
+		$this->assertSame( '', Meta::get( (int) $post->ID, Meta::COVER_MEDIA_ID ) );
+		$this->assertNotEmpty( Meta::get_notices( (int) $post->ID ) );
+		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+		// Draft API still called even when cover upload fails.
+		$this->assertNotNull( $this->draft_request( $transport ) );
+	}
+
+	public function test_force_draft_clears_draft_link_and_retries(): void {
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		Functions\when( 'has_blocks' )->justReturn( false );
+
+		$n = 0;
+		list( $publisher, $transport ) = $this->make_publisher(
+			array( 'default_mode' => 'draft' ),
+			static function ( $method, $url ) use ( &$n ) {
+				if ( false !== strpos( $url, '/articles/draft' ) ) {
+					++$n;
+					return array(
+						'status'  => 201,
+						'headers' => array(),
+						'body'    => wp_json_encode(
+							array(
+								'data' => array(
+									'id'    => (string) ( 100000000 + $n ),
+									'title' => 'Hello',
+								),
+							)
+						),
+					);
+				}
+				return array(
+					'status'  => 500,
+					'headers' => array(),
+					'body'    => '{}',
+				);
+			}
+		);
+		$post = $this->make_post( array( 'post_content' => '<p>Retry me</p>' ) );
+
+		$first = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $first );
+		$this->assertSame( '100000001', $first['article_id'] );
+		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+
+		// Without force, second draft is skipped.
+		$skipped = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $skipped );
+		$this->assertTrue( ! empty( $skipped['skipped'] ) );
+		$this->assertSame( 'draft_exists', $skipped['reason'] );
+		$this->assertSame( 1, $n );
+
+		// With force, draft link is cleared and a new draft is created.
+		$forced = $publisher->manual_draft( (int) $post->ID, true );
+		$this->assertIsArray( $forced );
+		$this->assertTrue( $forced['ok'] );
+		$this->assertEmpty( $forced['skipped'] ?? null );
+		$this->assertSame( '100000002', $forced['article_id'] );
+		$this->assertSame( 2, $n );
+		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+		$this->assertSame( '100000002', Meta::get( (int) $post->ID, Meta::ARTICLE_ID ) );
+	}
+
+	public function test_force_draft_refuses_published_article(): void {
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		list( $publisher, $transport ) = $this->make_publisher();
+		$post = $this->make_post( array( 'post_content' => '<p>Published</p>' ) );
+
+		$publisher->on_transition_post_status( 'publish', 'draft', $post );
+		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+		$after = count( $transport->requests );
+
+		$result = $publisher->manual_draft( (int) $post->ID, true );
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'wpxa_already_published', $result->get_error_code() );
+		$this->assertCount( $after, $transport->requests );
+		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+	}
+
 	/**
 	 * @param array<int,string> $haystacks Haystacks.
 	 * @param string            $needle    Needle.

@@ -24,6 +24,7 @@ final class Meta {
 	public const PUBLISHED_AT    = '_wpxa_published_at';
 	public const STATUS          = '_wpxa_status';
 	public const LAST_ERROR      = '_wpxa_last_error';
+	public const LAST_NOTICES    = '_wpxa_last_notices';
 	public const LOCK            = '_wpxa_lock';
 	public const TEASER_POST_ID  = '_wpxa_teaser_post_id';
 	public const TEASER_URL      = '_wpxa_teaser_url';
@@ -80,6 +81,7 @@ final class Meta {
 			self::PUBLISHED_AT   => 'string',
 			self::STATUS         => 'string',
 			self::LAST_ERROR     => 'string',
+			self::LAST_NOTICES   => 'string',
 			self::TEASER_POST_ID => 'string',
 			self::TEASER_URL     => 'string',
 			self::COVER_MEDIA_ID => 'string',
@@ -162,6 +164,94 @@ final class Meta {
 	 */
 	public static function set( int $post_id, string $key, string $value ): void {
 		update_post_meta( $post_id, $key, $value );
+	}
+
+	/**
+	 * Read sanitized non-fatal notices from the last publish/draft run.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string[]
+	 */
+	public static function get_notices( int $post_id ): array {
+		$raw = self::get( $post_id, self::LAST_NOTICES );
+		if ( '' === $raw ) {
+			return array();
+		}
+		$decoded = json_decode( $raw, true );
+		if ( ! is_array( $decoded ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $decoded as $notice ) {
+			if ( ! is_string( $notice ) ) {
+				continue;
+			}
+			$clean = sanitize_text_field( $notice );
+			if ( '' !== $clean ) {
+				$out[] = $clean;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Persist sanitized non-fatal notices (JSON array string).
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param string[] $notices Notices.
+	 */
+	public static function set_notices( int $post_id, array $notices ): void {
+		$clean = array();
+		foreach ( $notices as $notice ) {
+			if ( ! is_string( $notice ) ) {
+				continue;
+			}
+			$notice = self::redact_secrets( $notice );
+			$notice = sanitize_text_field( $notice );
+			if ( '' !== $notice ) {
+				$clean[] = $notice;
+			}
+		}
+		$clean = array_values( array_unique( $clean ) );
+		self::set( $post_id, self::LAST_NOTICES, empty( $clean ) ? '' : (string) wp_json_encode( $clean ) );
+	}
+
+	/**
+	 * Redact tokens/secrets from a message before logging or storing.
+	 *
+	 * @param string $message Raw message.
+	 */
+	public static function redact_secrets( string $message ): string {
+		$message = preg_replace( '/Bearer\s+\S+/i', 'Bearer [redacted]', $message ) ?? $message;
+		$message = preg_replace( '/(access_token|refresh_token|client_secret)=([^&\s]+)/i', '$1=[redacted]', $message ) ?? $message;
+		$message = preg_replace( '/(Authorization:\s*)\S+/i', '$1[redacted]', $message ) ?? $message;
+		return $message;
+	}
+
+	/**
+	 * Clear draft linkage so a fresh X draft can be created.
+	 *
+	 * Only safe when status is draft_created (never clears a published article).
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool True when draft meta was cleared.
+	 */
+	public static function clear_draft_link( int $post_id ): bool {
+		$status = self::get( $post_id, self::STATUS );
+		if ( self::STATUS_PUBLISHED === $status ) {
+			return false;
+		}
+		if ( self::STATUS_DRAFT_CREATED !== $status ) {
+			return false;
+		}
+		self::set( $post_id, self::ARTICLE_ID, '' );
+		self::set( $post_id, self::ARTICLE_URL, '' );
+		self::set( $post_id, self::POST_ID, '' );
+		self::set( $post_id, self::COVER_MEDIA_ID, '' );
+		self::set( $post_id, self::STATUS, '' );
+		self::set( $post_id, self::LAST_ERROR, '' );
+		self::set_notices( $post_id, array() );
+		return true;
 	}
 
 	/**

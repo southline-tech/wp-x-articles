@@ -1,6 +1,6 @@
 <?php
 /**
- * Static checks for Gutenberg sidebar JS (Bug 3 + deprecation polish).
+ * Static checks for Gutenberg sidebar JS (Bug 3 + dirty-state / cover notices).
  *
  * @package WPXA
  */
@@ -24,7 +24,7 @@ final class EditorSidebarJsTest extends TestCase {
 		return $src;
 	}
 
-	public function test_update_meta_batch_merges_atomically(): void {
+	public function test_update_meta_batch_merges_atomically_for_editable_fields(): void {
 		$src = $this->sidebar_source();
 
 		$this->assertStringContainsString( 'function updateMetaBatch( patch )', $src );
@@ -33,16 +33,28 @@ final class EditorSidebarJsTest extends TestCase {
 		$this->assertStringContainsString( 'if ( ! changed )', $src );
 		$this->assertStringContainsString( 'current[ keys[ i ] ] !== patch[ keys[ i ] ]', $src );
 
-		// Manual publish/draft response must apply status + URLs in one batch.
-		$this->assertMatchesRegularExpression(
-			'/updateMetaBatch\(\s*patch\s*\)/',
+		// Mode / title still go through updateMeta → updateMetaBatch.
+		$this->assertStringContainsString( "updateMeta( '_wpxa_mode', value )", $src );
+		$this->assertStringContainsString( "updateMeta( '_wpxa_title', value )", $src );
+	}
+
+	public function test_run_action_does_not_edit_post_status_meta(): void {
+		$src = $this->sidebar_source();
+
+		// Successful Create X Draft / Publish must sync via local React state.
+		$this->assertStringContainsString( 'function applyActionResult( result )', $src );
+		$this->assertStringContainsString( 'applyActionResult( result )', $src );
+		$this->assertStringContainsString( 'Intentionally do not call editPost', $src );
+
+		// Must not write server status meta through editPost after runAction.
+		$this->assertDoesNotMatchRegularExpression(
+			'/patch\._wpxa_status\s*=/',
 			$src
 		);
-		$this->assertStringContainsString( 'patch._wpxa_status = result.status', $src );
-		$this->assertStringContainsString( 'patch._wpxa_article_url = result.article_url', $src );
-		$this->assertStringContainsString( 'patch._wpxa_article_id = result.article_id', $src );
-
-		// Must not call updateMeta sequentially for those keys after the response.
+		$this->assertDoesNotMatchRegularExpression(
+			'/updateMetaBatch\(\s*\{\s*_wpxa_last_error/',
+			$src
+		);
 		$this->assertDoesNotMatchRegularExpression(
 			'/updateMeta\(\s*[\'"]_wpxa_status[\'"]/',
 			$src
@@ -51,6 +63,23 @@ final class EditorSidebarJsTest extends TestCase {
 			'/updateMeta\(\s*[\'"]_wpxa_article_url[\'"]/',
 			$src
 		);
+	}
+
+	public function test_cover_warning_and_reset_draft_ui(): void {
+		$src = $this->sidebar_source();
+		$this->assertStringContainsString( 'wpxa-cover-warning', $src );
+		$this->assertStringContainsString( 'cover_expected', $src );
+		$this->assertStringContainsString( 'cover_attached', $src );
+		$this->assertStringContainsString( "runAction( 'draft', { force: true } )", $src );
+		$this->assertStringContainsString( 'resetDraft', $src );
+		$this->assertStringContainsString( 'coverMissing', $src );
+	}
+
+	public function test_clears_stale_not_connected_when_accounts_connected(): void {
+		$src = $this->sidebar_source();
+		$this->assertStringContainsString( 'function isNotConnectedMessage( message )', $src );
+		$this->assertStringContainsString( 'bootConnected', $src );
+		$this->assertStringContainsString( 'bootConnected && isNotConnectedMessage( metaLastError )', $src );
 	}
 
 	public function test_mode_onchange_skips_noop(): void {

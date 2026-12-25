@@ -52,6 +52,16 @@
 					path = 'publish-draft';
 				}
 
+				var force = button.getAttribute( 'data-wpxa-force' ) === '1';
+				if ( force ) {
+					var confirmMsg =
+						( cfg.i18n && cfg.i18n.resetDraftConfirm ) ||
+						'Clear the stored X draft link and create a new draft? This does not delete the draft on X.';
+					if ( ! window.confirm( confirmMsg ) ) {
+						return;
+					}
+				}
+
 				if ( feedback ) {
 					feedback.textContent = ( cfg.i18n && cfg.i18n.working ) || 'Working…';
 				}
@@ -61,6 +71,8 @@
 					buttons[ i ].disabled = true;
 				}
 
+				var body = force ? JSON.stringify( { force: true } ) : '{}';
+
 				fetch( cfg.restUrl + encodeURIComponent( postId ) + '/' + path, {
 					method: 'POST',
 					credentials: 'same-origin',
@@ -69,7 +81,7 @@
 						Accept: 'application/json',
 						'Content-Type': 'application/json',
 					},
-					body: '{}',
+					body: body,
 				} )
 					.then( function ( response ) {
 						return response.json().then( function ( data ) {
@@ -90,9 +102,36 @@
 							}
 							return;
 						}
+						var msg = ( result.data && result.data.message ) || '';
+						var notices =
+							result.data && Array.isArray( result.data.notices )
+								? result.data.notices
+								: [];
+						var coverExpected = !!( result.data && result.data.cover_expected );
+						var coverAttached = !!( result.data && result.data.cover_attached );
+						if (
+							( coverExpected && ! coverAttached ) ||
+							notices.length
+						) {
+							var warnParts = [ msg ];
+							if ( coverExpected && ! coverAttached && cfg.i18n && cfg.i18n.coverMissing ) {
+								warnParts.push( cfg.i18n.coverMissing );
+							}
+							for ( var n = 0; n < notices.length; n++ ) {
+								warnParts.push( notices[ n ] );
+							}
+							msg = warnParts.filter( Boolean ).join( ' — ' );
+						}
 						if ( feedback ) {
-							feedback.textContent =
-								( result.data && result.data.message ) || '';
+							feedback.textContent = msg;
+							if (
+								( coverExpected && ! coverAttached ) ||
+								notices.length
+							) {
+								feedback.style.color = '#996800';
+							} else {
+								feedback.style.color = '';
+							}
 						}
 						if ( result.data && result.data.article_url ) {
 							window.location.reload();

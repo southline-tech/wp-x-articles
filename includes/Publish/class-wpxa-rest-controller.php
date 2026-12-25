@@ -84,6 +84,10 @@ final class Rest_Controller {
 						'required'          => true,
 						'sanitize_callback' => 'absint',
 					),
+					'force' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
 				),
 			)
 		);
@@ -220,7 +224,8 @@ final class Rest_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function handle_draft( $request ) {
-		return $this->respond( $this->publisher->manual_draft( (int) $request['id'] ) );
+		$force = (bool) $request->get_param( 'force' );
+		return $this->respond( $this->publisher->manual_draft( (int) $request['id'], $force ) );
 	}
 
 	/**
@@ -240,21 +245,27 @@ final class Rest_Controller {
 	 * @return \WP_REST_Response
 	 */
 	public function handle_status( $request ) {
-		$id = (int) $request['id'];
+		$id             = (int) $request['id'];
+		$cover_media_id = Meta::get( $id, Meta::COVER_MEDIA_ID );
+		$cover_expected = function_exists( 'get_post_thumbnail_id' ) && (int) get_post_thumbnail_id( $id ) > 0;
 		return new \WP_REST_Response(
 			array(
-				'mode'           => Meta::get( $id, Meta::MODE ),
-				'title'          => Meta::get( $id, Meta::TITLE ),
-				'article_id'     => Meta::get( $id, Meta::ARTICLE_ID ),
-				'post_id'        => Meta::get( $id, Meta::POST_ID ),
-				'article_url'    => Meta::get( $id, Meta::ARTICLE_URL ),
-				'published_at'   => Meta::get( $id, Meta::PUBLISHED_AT ),
-				'status'         => Meta::get( $id, Meta::STATUS ),
-				'last_error'     => Meta::get( $id, Meta::LAST_ERROR ),
-				'teaser_post_id' => Meta::get( $id, Meta::TEASER_POST_ID ),
-				'teaser_url'     => Meta::get( $id, Meta::TEASER_URL ),
-				'connected'      => Accounts::is_connected(),
-				'accounts'       => Accounts::list(),
+				'mode'            => Meta::get( $id, Meta::MODE ),
+				'title'           => Meta::get( $id, Meta::TITLE ),
+				'article_id'      => Meta::get( $id, Meta::ARTICLE_ID ),
+				'post_id'         => Meta::get( $id, Meta::POST_ID ),
+				'article_url'     => Meta::get( $id, Meta::ARTICLE_URL ),
+				'published_at'    => Meta::get( $id, Meta::PUBLISHED_AT ),
+				'status'          => Meta::get( $id, Meta::STATUS ),
+				'last_error'      => Meta::get( $id, Meta::LAST_ERROR ),
+				'notices'         => Meta::get_notices( $id ),
+				'cover_expected'  => $cover_expected,
+				'cover_attached'  => '' !== $cover_media_id,
+				'cover_media_id'  => $cover_media_id,
+				'teaser_post_id'  => Meta::get( $id, Meta::TEASER_POST_ID ),
+				'teaser_url'      => Meta::get( $id, Meta::TEASER_URL ),
+				'connected'       => Accounts::is_connected(),
+				'accounts'        => Accounts::list(),
 			),
 			200
 		);

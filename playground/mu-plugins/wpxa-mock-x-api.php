@@ -836,7 +836,16 @@ final class WPXA_Mock_X_API {
 		}
 
 		if ( 'post-status' === $cmd ) {
-			$post_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$post_id        = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$cover_media_id = (string) get_post_meta( $post_id, '_wpxa_cover_media_id', true );
+			$notices_raw    = (string) get_post_meta( $post_id, '_wpxa_last_notices', true );
+			$notices        = array();
+			if ( '' !== $notices_raw ) {
+				$decoded = json_decode( $notices_raw, true );
+				if ( is_array( $decoded ) ) {
+					$notices = $decoded;
+				}
+			}
 			wp_send_json_success(
 				array(
 					'id'             => $post_id,
@@ -846,6 +855,10 @@ final class WPXA_Mock_X_API {
 					'article_url'    => (string) get_post_meta( $post_id, '_wpxa_article_url', true ),
 					'status'         => (string) get_post_meta( $post_id, '_wpxa_status', true ),
 					'last_error'     => (string) get_post_meta( $post_id, '_wpxa_last_error', true ),
+					'notices'        => $notices,
+					'cover_expected' => (int) get_post_thumbnail_id( $post_id ) > 0,
+					'cover_attached' => '' !== $cover_media_id,
+					'cover_media_id' => $cover_media_id,
 					'teaser_post_id' => (string) get_post_meta( $post_id, '_wpxa_teaser_post_id', true ),
 					'teaser_url'     => (string) get_post_meta( $post_id, '_wpxa_teaser_url', true ),
 				)
