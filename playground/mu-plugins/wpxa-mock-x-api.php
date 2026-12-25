@@ -656,6 +656,53 @@ final class WPXA_Mock_X_API {
 			wp_send_json_success( $result );
 		}
 
+		if ( 'set-thumbnail' === $cmd ) {
+			$post_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( $post_id <= 0 ) {
+				wp_send_json_error( array( 'message' => 'Missing id' ), 400 );
+			}
+
+			$upload = wp_upload_bits(
+				'wpxa-e2e-cover.png',
+				null,
+				base64_decode( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+					'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+				)
+			);
+			if ( ! empty( $upload['error'] ) ) {
+				wp_send_json_error( array( 'message' => (string) $upload['error'] ), 500 );
+			}
+
+			$attach_id = wp_insert_attachment(
+				array(
+					'post_mime_type' => 'image/png',
+					'post_title'     => 'WPXA E2E Cover',
+					'post_content'   => '',
+					'post_status'    => 'inherit',
+				),
+				$upload['file'],
+				$post_id
+			);
+			if ( is_wp_error( $attach_id ) || ! $attach_id ) {
+				wp_send_json_error( array( 'message' => 'Failed to create attachment' ), 500 );
+			}
+
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			$meta = wp_generate_attachment_metadata( (int) $attach_id, $upload['file'] );
+			if ( is_array( $meta ) ) {
+				wp_update_attachment_metadata( (int) $attach_id, $meta );
+			}
+			set_post_thumbnail( $post_id, (int) $attach_id );
+
+			wp_send_json_success(
+				array(
+					'id'            => $post_id,
+					'thumbnail_id'  => (int) $attach_id,
+					'cover_expected'=> (int) get_post_thumbnail_id( $post_id ) > 0,
+				)
+			);
+		}
+
 		if ( 'create-post' === $cmd ) {
 			$title   = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['title'] ) ) : 'E2E Post'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$content = isset( $_POST['content'] ) ? wp_kses_post( wp_unslash( (string) $_POST['content'] ) ) : '<!-- wp:paragraph --><p>E2E body for X Articles Publisher.</p><!-- /wp:paragraph -->'; // phpcs:ignore WordPress.Security.NonceVerification.Missing

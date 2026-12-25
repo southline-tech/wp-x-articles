@@ -41,6 +41,21 @@ export async function createPost(
 }
 
 /**
+ * Attach a featured image (1×1 PNG) so cover_expected is true for draft/cover tests.
+ */
+export async function setFeaturedImage( page: Page, postId: number ): Promise<number> {
+	const data = await mockAjax<{ thumbnail_id?: number; cover_expected?: boolean }>(
+		page,
+		'set-thumbnail',
+		{ id: String( postId ) }
+	);
+	if ( ! data?.thumbnail_id ) {
+		throw new Error( `setFeaturedImage failed: ${ JSON.stringify( data ) }` );
+	}
+	return data.thumbnail_id;
+}
+
+/**
  * Update a post via the mock ajax helper.
  */
 export async function updatePost(

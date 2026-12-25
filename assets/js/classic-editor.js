@@ -56,7 +56,7 @@
 				if ( force ) {
 					var confirmMsg =
 						( cfg.i18n && cfg.i18n.resetDraftConfirm ) ||
-						'Clear the stored X draft link and create a new draft? This does not delete the draft on X.';
+						'Reset the saved X draft link and immediately create a new draft? This does not delete the existing draft on X.';
 					if ( ! window.confirm( confirmMsg ) ) {
 						return;
 					}
@@ -110,20 +110,25 @@
 						var coverExpected = !!( result.data && result.data.cover_expected );
 						var coverAttached = !!( result.data && result.data.cover_attached );
 						var missingCover = coverExpected && ! coverAttached;
+						// One combined warning: do not prepend the REST message when it
+						// duplicates coverMissing / draftWithNotices (e.g. "without cover image").
 						if ( missingCover || notices.length ) {
-							var warnParts = [ msg ];
-							if ( missingCover && cfg.i18n && cfg.i18n.coverMissing ) {
-								warnParts.push( cfg.i18n.coverMissing );
-							} else if (
-								! missingCover &&
-								notices.length &&
-								cfg.i18n &&
-								cfg.i18n.draftWithNotices
-							) {
-								warnParts.push( cfg.i18n.draftWithNotices );
+							var warnParts = [];
+							if ( missingCover ) {
+								warnParts.push(
+									( cfg.i18n && cfg.i18n.coverMissing ) ||
+										'X draft created (without cover image). The featured image could not be uploaded to X.'
+								);
+							} else {
+								warnParts.push(
+									( cfg.i18n && cfg.i18n.draftWithNotices ) ||
+										'X draft created (with notices).'
+								);
 							}
 							for ( var n = 0; n < notices.length; n++ ) {
-								warnParts.push( notices[ n ] );
+								if ( warnParts.indexOf( notices[ n ] ) === -1 ) {
+									warnParts.push( notices[ n ] );
+								}
 							}
 							msg = warnParts.filter( Boolean ).join( ' — ' );
 						}
