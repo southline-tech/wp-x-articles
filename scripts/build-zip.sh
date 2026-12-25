@@ -63,12 +63,13 @@ find "$STAGE" -name 'index.php' -print >/dev/null
 )
 
 echo "Built $ZIP"
+# Capture once so head/grep -q cannot SIGPIPE unzip under pipefail.
+ZIP_LIST="$(unzip -l "$ZIP")"
 echo "--- zip listing (head) ---"
-# head closes the pipe early; ignore SIGPIPE so pipefail does not abort before asserts.
-unzip -l "$ZIP" | head -n 40 || true
+head -n 40 <<< "$ZIP_LIST"
 echo "---"
 test -f "$STAGE/x-articles-publisher.php"
-unzip -l "$ZIP" | grep -q 'x-articles-publisher/x-articles-publisher.php'
+grep -q 'x-articles-publisher/x-articles-publisher.php' <<< "$ZIP_LIST"
 echo "OK: x-articles-publisher/x-articles-publisher.php present"
 
 # Gutenberg "Read on X" block editor script must ship in every release zip.
@@ -76,7 +77,7 @@ if [[ ! -f "$STAGE/blocks/read-on-x/block.js" ]]; then
 	echo "ERROR: staged blocks/read-on-x/block.js missing" >&2
 	exit 1
 fi
-if ! unzip -l "$ZIP" | grep -q 'x-articles-publisher/blocks/read-on-x/block.js'; then
+if ! grep -q 'x-articles-publisher/blocks/read-on-x/block.js' <<< "$ZIP_LIST"; then
 	echo "ERROR: x-articles-publisher/blocks/read-on-x/block.js missing from ZIP" >&2
 	exit 1
 fi
