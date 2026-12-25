@@ -17,6 +17,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Accounts {
 
 	/**
+	 * Whether any X account is available (Token_Store and/or wpxa_accounts).
+	 */
+	public static function is_connected(): bool {
+		return array() !== self::list();
+	}
+
+	/**
 	 * List accounts available for publishing / teasers.
 	 *
 	 * Default: the single OAuth-connected account when present.

@@ -29,6 +29,9 @@ final class EditorSidebarJsTest extends TestCase {
 
 		$this->assertStringContainsString( 'function updateMetaBatch( patch )', $src );
 		$this->assertStringContainsString( 'editPost( { meta: Object.assign( {}, current, patch ) } )', $src );
+		// No-op patches must not call editPost (avoids dirtying published posts).
+		$this->assertStringContainsString( 'if ( ! changed )', $src );
+		$this->assertStringContainsString( 'current[ keys[ i ] ] !== patch[ keys[ i ] ]', $src );
 
 		// Manual publish/draft response must apply status + URLs in one batch.
 		$this->assertMatchesRegularExpression(
@@ -46,6 +49,15 @@ final class EditorSidebarJsTest extends TestCase {
 		);
 		$this->assertDoesNotMatchRegularExpression(
 			'/updateMeta\(\s*[\'"]_wpxa_article_url[\'"]/',
+			$src
+		);
+	}
+
+	public function test_mode_onchange_skips_noop(): void {
+		$src = $this->sidebar_source();
+		$this->assertStringContainsString( "if ( value === mode )", $src );
+		$this->assertMatchesRegularExpression(
+			'/onChange:\s*function\s*\(\s*value\s*\)\s*\{\s*if\s*\(\s*value\s*===\s*mode\s*\)/',
 			$src
 		);
 	}

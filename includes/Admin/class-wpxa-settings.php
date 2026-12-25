@@ -7,6 +7,7 @@
 
 namespace WPXA\Admin;
 
+use WPXA\Auth\Accounts;
 use WPXA\Auth\Crypto;
 use WPXA\Auth\OAuth;
 use WPXA\Auth\Token_Store;
@@ -350,9 +351,19 @@ final class Settings {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'x-articles-publisher' ) );
 		}
 
-		$settings = $this->get();
-		$tokens   = ( new Token_Store( $this->crypto ) )->get();
-		$connected = '' !== $tokens['access_token'];
+		$settings         = $this->get();
+		$tokens           = ( new Token_Store( $this->crypto ) )->get();
+		$accounts         = Accounts::list();
+		$connected        = Accounts::is_connected();
+		$token_connected  = '' !== $tokens['access_token'];
+		$connected_label  = '';
+		if ( $token_connected && '' !== $tokens['username'] ) {
+			$connected_label = (string) $tokens['username'];
+		} elseif ( ! empty( $accounts[0]['username'] ) ) {
+			$connected_label = (string) $accounts[0]['username'];
+		} elseif ( ! empty( $accounts[0]['label'] ) ) {
+			$connected_label = ltrim( (string) $accounts[0]['label'], '@' );
+		}
 		$has_secret = '' !== $settings['client_secret'];
 		$redirect   = OAuth::redirect_uri();
 		$tabs       = $this->settings_tabs();
@@ -567,11 +578,11 @@ final class Settings {
 						<span class="wpxa-status wpxa-status--ok">
 							<?php
 							echo esc_html(
-								'' !== $tokens['username']
+								'' !== $connected_label
 									? sprintf(
 										/* translators: %s: X username */
 										__( 'Connected as @%s', 'x-articles-publisher' ),
-										$tokens['username']
+										$connected_label
 									)
 									: __( 'Connected', 'x-articles-publisher' )
 							);
@@ -587,7 +598,7 @@ final class Settings {
 						<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_CONNECT ), OAuth::ACTION_CONNECT ) ); ?>">
 							<?php echo esc_html__( 'Connect to X', 'x-articles-publisher' ); ?>
 						</a>
-					<?php else : ?>
+					<?php elseif ( $token_connected ) : ?>
 						<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_TEST ), OAuth::ACTION_TEST ) ); ?>">
 							<?php echo esc_html__( 'Test connection', 'x-articles-publisher' ); ?>
 						</a>
