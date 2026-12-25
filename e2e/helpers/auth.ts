@@ -88,7 +88,14 @@ export async function wpJson<T = unknown>(
 		headers['Content-Type'] = 'application/json';
 		options.data = body === undefined ? {} : body;
 	}
-	const res = await page.request.fetch( apiPath.startsWith( '/' ) ? apiPath : `/${ apiPath }`, options );
+	// Playground uses plain permalinks; `/wp-json/...` often falls through to the
+	// homepage HTML. Prefer `?rest_route=` which works with empty permalink_structure.
+	let fetchPath = apiPath.startsWith( '/' ) ? apiPath : `/${ apiPath }`;
+	if ( fetchPath.startsWith( '/wp-json/' ) ) {
+		const route = fetchPath.slice( '/wp-json'.length ); // keep leading /
+		fetchPath = `/?rest_route=${ encodeURIComponent( route ) }`;
+	}
+	const res = await page.request.fetch( fetchPath, options );
 	const raw = await res.text();
 	let data: T;
 	try {

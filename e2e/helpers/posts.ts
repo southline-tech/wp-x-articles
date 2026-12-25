@@ -70,7 +70,8 @@ export async function updatePost(
 export async function wpxaAction(
 	page: Page,
 	postId: number,
-	action: 'publish' | 'draft' | 'publish-draft' | 'status'
+	action: 'publish' | 'draft' | 'publish-draft' | 'status',
+	opts?: { force?: boolean }
 ): Promise<{ status: number; data: Record<string, unknown>; raw: string }> {
 	if ( action === 'status' ) {
 		const data = await mockAjax<Record<string, unknown>>( page, 'post-status', {
@@ -78,7 +79,8 @@ export async function wpxaAction(
 		} );
 		return { status: 200, data, raw: JSON.stringify( data ) };
 	}
-	return wpJson( page, 'POST', `/wp-json/wpxa/v1/posts/${ postId }/${ action }` );
+	const body = opts?.force && action === 'draft' ? { force: true } : undefined;
+	return wpJson( page, 'POST', `/wp-json/wpxa/v1/posts/${ postId }/${ action }`, body );
 }
 
 /**

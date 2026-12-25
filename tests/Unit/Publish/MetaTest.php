@@ -51,4 +51,49 @@ final class MetaTest extends TestCase {
 		$this->assertSame( '', Meta::draft_url( 'not-numeric' ) );
 		$this->assertSame( '', Meta::article_url( 'abc', '555', 'tester', true ) );
 	}
+
+	public function test_notices_round_trip_and_redact_secrets(): void {
+		$post_id = 42;
+		Meta::set_notices(
+			$post_id,
+			array(
+				'Cover failed Bearer abc.def.ghi',
+				'access_token=secret123 upload denied',
+				'',
+				42,
+			)
+		);
+		$notices = Meta::get_notices( $post_id );
+		$this->assertCount( 2, $notices );
+		$this->assertStringContainsString( '[redacted]', $notices[0] );
+		$this->assertStringContainsString( '[redacted]', $notices[1] );
+		$this->assertStringNotContainsString( 'abc.def.ghi', $notices[0] );
+		$this->assertStringNotContainsString( 'secret123', $notices[1] );
+
+		Meta::set_notices( $post_id, array() );
+		$this->assertSame( array(), Meta::get_notices( $post_id ) );
+		$this->assertSame( '', Meta::get( $post_id, Meta::LAST_NOTICES ) );
+	}
+
+	public function test_clear_draft_link_only_for_draft_created(): void {
+		$post_id = 77;
+		Meta::set( $post_id, Meta::ARTICLE_ID, '123' );
+		Meta::set( $post_id, Meta::ARTICLE_URL, Meta::draft_url( '123' ) );
+		Meta::set( $post_id, Meta::STATUS, Meta::STATUS_DRAFT_CREATED );
+		Meta::set( $post_id, Meta::COVER_MEDIA_ID, 'media-1' );
+		Meta::set_notices( $post_id, array( 'old notice' ) );
+
+		$this->assertTrue( Meta::clear_draft_link( $post_id ) );
+		$this->assertSame( '', Meta::get( $post_id, Meta::ARTICLE_ID ) );
+		$this->assertSame( '', Meta::get( $post_id, Meta::ARTICLE_URL ) );
+		$this->assertSame( '', Meta::get( $post_id, Meta::STATUS ) );
+		$this->assertSame( '', Meta::get( $post_id, Meta::COVER_MEDIA_ID ) );
+		$this->assertSame( array(), Meta::get_notices( $post_id ) );
+
+		Meta::set( $post_id, Meta::ARTICLE_ID, '999' );
+		Meta::set( $post_id, Meta::STATUS, Meta::STATUS_PUBLISHED );
+		$this->assertFalse( Meta::clear_draft_link( $post_id ) );
+		$this->assertSame( '999', Meta::get( $post_id, Meta::ARTICLE_ID ) );
+		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( $post_id, Meta::STATUS ) );
+	}
 }
