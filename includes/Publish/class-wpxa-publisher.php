@@ -289,7 +289,7 @@ final class Publisher {
 	 * Manually create an X draft only.
 	 *
 	 * @param int  $post_id Post ID.
-	 * @param bool $force   When true and status is draft_created, clear the stored draft link and create a fresh draft.
+	 * @param bool $force   When true and status is draft_created, create a fresh draft (overwrite link only on success).
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public function manual_draft( int $post_id, bool $force = false ) {
@@ -364,10 +364,12 @@ final class Publisher {
 	 * @param int    $post_id       Post ID.
 	 * @param string $mode          publish|draft.
 	 * @param bool   $return_result Whether to return a result array/error.
-	 * @param bool   $force         When true in draft mode with status draft_created, clear the stored draft and retry.
+	 * @param bool   $force         When true in draft mode with status draft_created, create a fresh draft
+	 *                              (overwrite stored draft meta only after the new draft succeeds).
 	 * @return array<string,mixed>|\WP_Error|null
 	 */
 	public function run( int $post_id, string $mode, bool $return_result = true, bool $force = false ) {
+		$force_retry = false;
 		if ( $force && 'draft' === $mode ) {
 			$status = Meta::get( $post_id, Meta::STATUS );
 			if ( Meta::STATUS_PUBLISHED === $status ) {
@@ -378,39 +380,44 @@ final class Publisher {
 				return $return_result ? $error : null;
 			}
 			if ( Meta::STATUS_DRAFT_CREATED === $status ) {
-				Meta::clear_draft_link( $post_id );
+				// Bypass draft_exists guard; keep prior article_id/url until the new draft succeeds.
+				$force_retry = true;
 			}
 		}
 
 		$guard = $this->idempotency->guard( $post_id, $mode );
 		if ( $guard['skip'] ) {
-			$result = $this->already_published_result( $post_id );
-			if ( 'draft_exists' === $guard['reason'] ) {
-				$result = $this->enrich_result(
-					array(
-						'ok'         => true,
-						'skipped'    => true,
-						'reason'     => 'draft_exists',
-						'article_id' => Meta::get( $post_id, Meta::ARTICLE_ID ),
-						'status'     => Meta::STATUS_DRAFT_CREATED,
-						'message'    => __( 'X draft already exists for this post.', 'x-articles-publisher' ),
-					),
-					$post_id,
-					Meta::get_notices( $post_id ),
-					$this->cover_expected_for_post( $post_id ),
-					'' !== Meta::get( $post_id, Meta::COVER_MEDIA_ID )
-				);
+			// Force-retry of draft_created: do not skip — proceed to create a new draft.
+			if ( ! ( $force_retry && 'draft_exists' === $guard['reason'] ) ) {
+				$result = $this->already_published_result( $post_id );
+				if ( 'draft_exists' === $guard['reason'] ) {
+					$result = $this->enrich_result(
+						array(
+							'ok'         => true,
+							'skipped'    => true,
+							'reason'     => 'draft_exists',
+							'article_id' => Meta::get( $post_id, Meta::ARTICLE_ID ),
+							'status'     => Meta::STATUS_DRAFT_CREATED,
+							'message'    => __( 'X draft already exists for this post.', 'x-articles-publisher' ),
+						),
+						$post_id,
+						Meta::get_notices( $post_id ),
+						$this->cover_expected_for_post( $post_id ),
+						'' !== Meta::get( $post_id, Meta::COVER_MEDIA_ID )
+					);
+				}
+				return $return_result ? $result : null;
 			}
-			return $return_result ? $result : null;
 		}
 
 		if ( ! $this->idempotency->acquire_lock( $post_id ) ) {
+			// Prior draft link is untouched (force never cleared it before the lock).
 			$error = new \WP_Error( 'wpxa_locked', __( 'Another publish is already in progress.', 'x-articles-publisher' ) );
 			return $return_result ? $error : null;
 		}
 
 		try {
-			if ( ! empty( $guard['can_publish_existing'] ) ) {
+			if ( ! empty( $guard['can_publish_existing'] ) && ! $force_retry ) {
 				$article_id = Meta::get( $post_id, Meta::ARTICLE_ID );
 				$published  = $this->publish_existing( $post_id, $article_id, $mode );
 				if ( is_array( $published ) ) {
@@ -428,7 +435,7 @@ final class Publisher {
 			$post = get_post( $post_id );
 			if ( ! $post instanceof \WP_Post ) {
 				$error = new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'x-articles-publisher' ) );
-				$this->store_failure( $post_id, $error );
+				$this->store_failure( $post_id, $error, $force_retry );
 				return $return_result ? $error : null;
 			}
 
@@ -436,7 +443,7 @@ final class Publisher {
 
 			$payload = $this->converter->to_draft_payload( $post );
 			if ( is_wp_error( $payload ) ) {
-				$this->store_failure( $post_id, $payload );
+				$this->store_failure( $post_id, $payload, $force_retry );
 				return $return_result ? $payload : null;
 			}
 
@@ -451,48 +458,52 @@ final class Publisher {
 			 */
 			$payload = apply_filters( 'wpxa_before_draft_payload', $payload, $post );
 			if ( is_wp_error( $payload ) ) {
-				$this->store_failure( $post_id, $payload );
+				$this->store_failure( $post_id, $payload, $force_retry );
 				return $return_result ? $payload : null;
 			}
 			if ( ! is_array( $payload ) ) {
 				$error = new \WP_Error( 'wpxa_invalid_payload', __( 'Invalid draft payload.', 'x-articles-publisher' ) );
-				$this->store_failure( $post_id, $error );
+				$this->store_failure( $post_id, $error, $force_retry );
 				return $return_result ? $error : null;
 			}
 
 			$cover_attached = $this->payload_has_cover( $payload );
-			if ( $cover_attached && isset( $payload['cover_media']['media_id'] ) ) {
-				Meta::set( $post_id, Meta::COVER_MEDIA_ID, (string) $payload['cover_media']['media_id'] );
-			} elseif ( $cover_expected && ! $cover_attached ) {
-				Meta::set( $post_id, Meta::COVER_MEDIA_ID, '' );
+			if ( $cover_expected && ! $cover_attached ) {
 				$notices = $this->ensure_cover_notice( $notices );
 			}
-			Meta::set_notices( $post_id, $notices );
 
 			$draft = $this->client->create_draft( $payload );
 			if ( is_wp_error( $draft ) ) {
-				$this->store_failure( $post_id, $draft );
+				$this->store_failure( $post_id, $draft, $force_retry );
 				return $return_result ? $draft : null;
 			}
 
 			$article_id = isset( $draft['data']['id'] ) ? (string) $draft['data']['id'] : '';
 			if ( '' === $article_id || ! preg_match( '/^[0-9]{1,19}$/', $article_id ) ) {
 				$error = new \WP_Error( 'wpxa_invalid_article_id', __( 'X API returned an invalid article id.', 'x-articles-publisher' ) );
-				$this->store_failure( $post_id, $error );
+				$this->store_failure( $post_id, $error, $force_retry );
 				return $return_result ? $error : null;
 			}
 
-			// Persist immediately so a later crash still leaves an idempotent marker.
+			// Persist only after a successful draft so a failed force-retry keeps the prior link.
 			Meta::set( $post_id, Meta::ARTICLE_ID, $article_id );
 			Meta::set( $post_id, Meta::STATUS, Meta::STATUS_DRAFT_CREATED );
 			Meta::set( $post_id, Meta::LAST_ERROR, '' );
 			// Drafts must use compose/edit; /i/article/{id} only resolves once published.
 			Meta::set( $post_id, Meta::ARTICLE_URL, Meta::draft_url( $article_id ) );
+			if ( $cover_attached && isset( $payload['cover_media']['media_id'] ) ) {
+				Meta::set( $post_id, Meta::COVER_MEDIA_ID, (string) $payload['cover_media']['media_id'] );
+			} elseif ( $cover_expected && ! $cover_attached ) {
+				Meta::set( $post_id, Meta::COVER_MEDIA_ID, '' );
+			}
+			Meta::set_notices( $post_id, $notices );
 
 			if ( 'draft' === $mode ) {
 				$message = __( 'X draft created.', 'x-articles-publisher' );
 				if ( $cover_expected && ! $cover_attached ) {
 					$message = __( 'X draft created (without cover image).', 'x-articles-publisher' );
+				} elseif ( ! empty( $notices ) ) {
+					$message = __( 'X draft created (with notices).', 'x-articles-publisher' );
 				}
 				$result = $this->enrich_result(
 					array(
@@ -707,12 +718,16 @@ final class Publisher {
 	/**
 	 * Store a safe failure message (never tokens/secrets).
 	 *
-	 * @param int       $post_id Post ID.
-	 * @param \WP_Error $error   Error.
+	 * @param int       $post_id        Post ID.
+	 * @param \WP_Error $error          Error.
+	 * @param bool      $preserve_draft When true (force-retry of an existing draft), keep
+	 *                                  article_id / article_url / draft_created status intact.
 	 */
-	private function store_failure( int $post_id, \WP_Error $error ): void {
+	private function store_failure( int $post_id, \WP_Error $error, bool $preserve_draft = false ): void {
 		$message = Meta::redact_secrets( (string) $error->get_error_message() );
-		Meta::set( $post_id, Meta::STATUS, Meta::STATUS_FAILED );
+		if ( ! $preserve_draft ) {
+			Meta::set( $post_id, Meta::STATUS, Meta::STATUS_FAILED );
+		}
 		Meta::set( $post_id, Meta::LAST_ERROR, sanitize_text_field( $message ) );
 	}
 }

@@ -73,6 +73,7 @@ final class EditorSidebarJsTest extends TestCase {
 		$this->assertStringContainsString( "runAction( 'draft', { force: true } )", $src );
 		$this->assertStringContainsString( 'resetDraft', $src );
 		$this->assertStringContainsString( 'coverMissing', $src );
+		$this->assertStringContainsString( 'draftWithNotices', $src );
 	}
 
 	public function test_clears_stale_not_connected_when_accounts_connected(): void {

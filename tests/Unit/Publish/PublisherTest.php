@@ -608,7 +608,7 @@ final class PublisherTest extends TestCase {
 		$this->assertNotNull( $this->draft_request( $transport ) );
 	}
 
-	public function test_force_draft_clears_draft_link_and_retries(): void {
+	public function test_force_draft_overwrites_link_only_after_success(): void {
 		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
 		Functions\when( 'has_blocks' )->justReturn( false );
 
@@ -652,7 +652,7 @@ final class PublisherTest extends TestCase {
 		$this->assertSame( 'draft_exists', $skipped['reason'] );
 		$this->assertSame( 1, $n );
 
-		// With force, draft link is cleared and a new draft is created.
+		// With force, a new draft is created and the stored link is overwritten only then.
 		$forced = $publisher->manual_draft( (int) $post->ID, true );
 		$this->assertIsArray( $forced );
 		$this->assertTrue( $forced['ok'] );
@@ -661,6 +661,92 @@ final class PublisherTest extends TestCase {
 		$this->assertSame( 2, $n );
 		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
 		$this->assertSame( '100000002', Meta::get( (int) $post->ID, Meta::ARTICLE_ID ) );
+	}
+
+	public function test_force_draft_failure_preserves_prior_draft_link(): void {
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		Functions\when( 'has_blocks' )->justReturn( false );
+
+		$n = 0;
+		list( $publisher ) = $this->make_publisher(
+			array( 'default_mode' => 'draft' ),
+			static function ( $method, $url ) use ( &$n ) {
+				if ( false !== strpos( $url, '/articles/draft' ) ) {
+					++$n;
+					if ( 1 === $n ) {
+						return array(
+							'status'  => 201,
+							'headers' => array(),
+							'body'    => wp_json_encode(
+								array(
+									'data' => array(
+										'id'    => '424242001',
+										'title' => 'First',
+									),
+								)
+							),
+						);
+					}
+					return array(
+						'status'  => 503,
+						'headers' => array(),
+						'body'    => wp_json_encode(
+							array(
+								'title'  => 'Service Unavailable',
+								'detail' => 'Upstream down',
+							)
+						),
+					);
+				}
+				return array(
+					'status'  => 500,
+					'headers' => array(),
+					'body'    => '{}',
+				);
+			}
+		);
+		$post = $this->make_post( array( 'post_content' => '<p>Keep my draft</p>' ) );
+
+		$first = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $first );
+		$this->assertSame( '424242001', $first['article_id'] );
+		$prior_url = Meta::get( (int) $post->ID, Meta::ARTICLE_URL );
+		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+		$this->assertNotSame( '', $prior_url );
+
+		$forced = $publisher->manual_draft( (int) $post->ID, true );
+		$this->assertInstanceOf( \WP_Error::class, $forced );
+		$this->assertSame( 2, $n );
+
+		// Prior draft link must survive a failed force retry.
+		$this->assertSame( '424242001', Meta::get( (int) $post->ID, Meta::ARTICLE_ID ) );
+		$this->assertSame( $prior_url, Meta::get( (int) $post->ID, Meta::ARTICLE_URL ) );
+		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+		$this->assertNotSame( '', Meta::get( (int) $post->ID, Meta::LAST_ERROR ) );
+	}
+
+	public function test_force_draft_locked_preserves_prior_draft_link(): void {
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+		Functions\when( 'has_blocks' )->justReturn( false );
+
+		list( $publisher ) = $this->make_publisher( array( 'default_mode' => 'draft' ) );
+		$post = $this->make_post( array( 'post_content' => '<p>Locked</p>' ) );
+
+		$first = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $first );
+		$prior_id  = Meta::get( (int) $post->ID, Meta::ARTICLE_ID );
+		$prior_url = Meta::get( (int) $post->ID, Meta::ARTICLE_URL );
+		$this->assertNotSame( '', $prior_id );
+
+		// Simulate another in-flight publish holding the lock.
+		Meta::set( (int) $post->ID, Meta::LOCK, (string) time() );
+
+		$forced = $publisher->manual_draft( (int) $post->ID, true );
+		$this->assertInstanceOf( \WP_Error::class, $forced );
+		$this->assertSame( 'wpxa_locked', $forced->get_error_code() );
+		$this->assertSame( $prior_id, Meta::get( (int) $post->ID, Meta::ARTICLE_ID ) );
+		$this->assertSame( $prior_url, Meta::get( (int) $post->ID, Meta::ARTICLE_URL ) );
+		$this->assertSame( Meta::STATUS_DRAFT_CREATED, Meta::get( (int) $post->ID, Meta::STATUS ) );
 	}
 
 	public function test_force_draft_refuses_published_article(): void {
@@ -677,6 +763,102 @@ final class PublisherTest extends TestCase {
 		$this->assertSame( 'wpxa_already_published', $result->get_error_code() );
 		$this->assertCount( $after, $transport->requests );
 		$this->assertSame( Meta::STATUS_PUBLISHED, Meta::get( (int) $post->ID, Meta::STATUS ) );
+	}
+
+	public function test_draft_message_with_notices_when_cover_attached(): void {
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 100 );
+
+		$converter = new class() implements \WPXA\Converter\Content_Converter {
+			/** @var string[] */
+			private array $notices = array();
+
+			public function to_draft_payload( \WP_Post $post ) {
+				$this->notices = array( 'Inline image skipped: media uploader not available.' );
+				return array(
+					'title'         => 'Covered',
+					'content_state' => array(
+						'blocks'   => array(
+							array(
+								'type'                => 'unstyled',
+								'text'                => 'Body',
+								'inline_style_ranges' => array(),
+								'entity_ranges'       => array(),
+							),
+						),
+						'entities' => array(),
+					),
+					'cover_media'   => array(
+						'media_category' => 'tweet_image',
+						'media_id'       => 'media-cover-1',
+					),
+				);
+			}
+
+			/** @return string[] */
+			public function last_notices(): array {
+				return $this->notices;
+			}
+		};
+
+		$transport          = new RecordingTransport();
+		$transport->handler = static function ( $method, $url ) {
+			if ( false !== strpos( $url, '/articles/draft' ) ) {
+				return array(
+					'status'  => 201,
+					'headers' => array(),
+					'body'    => wp_json_encode(
+						array(
+							'data' => array(
+								'id'    => '777888999',
+								'title' => 'Covered',
+							),
+						)
+					),
+				);
+			}
+			return array(
+				'status'  => 500,
+				'headers' => array(),
+				'body'    => '{}',
+			);
+		};
+
+		$this->options['wpxa_settings'] = array_merge(
+			Settings::defaults(),
+			array(
+				'default_mode' => 'draft',
+				'post_types'   => array( 'post' ),
+			)
+		);
+
+		$tokens = new Token_Store( new Crypto() );
+		$tokens->save(
+			array(
+				'access_token'  => 'token',
+				'refresh_token' => 'refresh',
+				'expires_at'    => time() + 3600,
+				'username'      => 'tester',
+			)
+		);
+		$settings_obj = new Settings( new Crypto() );
+		$client       = new Client( $transport, $tokens, null, $settings_obj );
+		$publisher    = new Publisher(
+			$client,
+			new Decision( $settings_obj, new Kh_Author_Suite( $settings_obj ) ),
+			new Idempotency(),
+			$converter,
+			$tokens,
+			$settings_obj
+		);
+
+		$post   = $this->make_post( array( 'post_content' => '<p>Body</p>' ) );
+		$result = $publisher->manual_draft( (int) $post->ID );
+		$this->assertIsArray( $result );
+		$this->assertTrue( $result['cover_expected'] );
+		$this->assertTrue( $result['cover_attached'] );
+		$this->assertNotEmpty( $result['notices'] );
+		$this->assertSame( 'X draft created (with notices).', $result['message'] );
+		$this->assertStringNotContainsString( 'without cover image', (string) $result['message'] );
 	}
 
 	/**

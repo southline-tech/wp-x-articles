@@ -109,13 +109,18 @@
 								: [];
 						var coverExpected = !!( result.data && result.data.cover_expected );
 						var coverAttached = !!( result.data && result.data.cover_attached );
-						if (
-							( coverExpected && ! coverAttached ) ||
-							notices.length
-						) {
+						var missingCover = coverExpected && ! coverAttached;
+						if ( missingCover || notices.length ) {
 							var warnParts = [ msg ];
-							if ( coverExpected && ! coverAttached && cfg.i18n && cfg.i18n.coverMissing ) {
+							if ( missingCover && cfg.i18n && cfg.i18n.coverMissing ) {
 								warnParts.push( cfg.i18n.coverMissing );
+							} else if (
+								! missingCover &&
+								notices.length &&
+								cfg.i18n &&
+								cfg.i18n.draftWithNotices
+							) {
+								warnParts.push( cfg.i18n.draftWithNotices );
 							}
 							for ( var n = 0; n < notices.length; n++ ) {
 								warnParts.push( notices[ n ] );

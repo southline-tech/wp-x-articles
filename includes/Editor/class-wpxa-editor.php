@@ -170,8 +170,8 @@ final class Editor {
 		$connected       = Accounts::is_connected();
 		// Hide stale "Not connected to X" once an account (Token_Store or Pro) is available.
 		$show_error      = '' !== $error && ! ( $connected && $this->is_not_connected_message( $error ) );
-		$show_cover_warn = ( $cover_expected && ! $cover_attached && Meta::STATUS_DRAFT_CREATED === $status )
-			|| ( ! empty( $notices ) && Meta::STATUS_DRAFT_CREATED === $status );
+		$missing_cover   = $cover_expected && ! $cover_attached && Meta::STATUS_DRAFT_CREATED === $status;
+		$show_notices    = ! empty( $notices ) && Meta::STATUS_DRAFT_CREATED === $status;
 		?>
 		<p>
 			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'x-articles-publisher' ); ?></strong></label><br />
@@ -209,7 +209,7 @@ final class Editor {
 				<?php echo esc_html( $error ); ?>
 			</p>
 		<?php endif; ?>
-		<?php if ( $show_cover_warn ) : ?>
+		<?php if ( $missing_cover ) : ?>
 			<div class="notice notice-warning inline wpxa-cover-warning" style="margin:8px 0;">
 				<p>
 					<?php
@@ -223,8 +223,9 @@ final class Editor {
 					<p><?php echo esc_html( $notice ); ?></p>
 				<?php endforeach; ?>
 			</div>
-		<?php elseif ( ! empty( $notices ) ) : ?>
+		<?php elseif ( $show_notices ) : ?>
 			<div class="notice notice-warning inline wpxa-notices" style="margin:8px 0;">
+				<p><?php echo esc_html__( 'X draft created (with notices).', 'x-articles-publisher' ); ?></p>
 				<?php foreach ( $notices as $notice ) : ?>
 					<p><?php echo esc_html( $notice ); ?></p>
 				<?php endforeach; ?>
@@ -517,6 +518,7 @@ final class Editor {
 			'teaserRepostNote'   => __( 'Posting again requires confirmation.', 'x-articles-publisher' ),
 			'teaserTooLong'      => __( 'Teaser exceeds the 280 character weighted limit.', 'x-articles-publisher' ),
 			'coverMissing'       => __( 'X draft created (without cover image). The featured image could not be uploaded to X.', 'x-articles-publisher' ),
+			'draftWithNotices'   => __( 'X draft created (with notices).', 'x-articles-publisher' ),
 			'resetDraft'         => __( 'Reset draft link to retry', 'x-articles-publisher' ),
 			'resetDraftConfirm'  => __( 'Clear the stored X draft link and create a new draft? This does not delete the draft on X.', 'x-articles-publisher' ),
 		);

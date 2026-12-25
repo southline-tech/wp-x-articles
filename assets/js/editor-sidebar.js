@@ -210,12 +210,18 @@
 
 		useEffect(
 			function () {
-				if ( ( coverExpected && ! coverAttached && status === 'draft_created' ) || notices.length ) {
+				var missingCover =
+					coverExpected && ! coverAttached && status === 'draft_created';
+				if ( missingCover || ( notices.length && status === 'draft_created' ) ) {
 					var parts = [];
-					if ( coverExpected && ! coverAttached && status === 'draft_created' ) {
+					if ( missingCover ) {
 						parts.push(
 							i18n.coverMissing ||
 								'X draft created (without cover image). The featured image could not be uploaded to X.'
+						);
+					} else if ( notices.length ) {
+						parts.push(
+							i18n.draftWithNotices || 'X draft created (with notices).'
 						);
 					}
 					for ( var i = 0; i < notices.length; i++ ) {
