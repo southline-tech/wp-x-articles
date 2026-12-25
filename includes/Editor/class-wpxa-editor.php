@@ -249,7 +249,7 @@ final class Editor {
 					data-wpxa-force="1"
 					data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
 				>
-					<?php echo esc_html__( 'Reset draft link to retry', 'x-articles-publisher' ); ?>
+					<?php echo esc_html__( 'Reset & create new X draft', 'x-articles-publisher' ); ?>
 				</button>
 			<?php endif; ?>
 		</p>
@@ -519,8 +519,8 @@ final class Editor {
 			'teaserTooLong'      => __( 'Teaser exceeds the 280 character weighted limit.', 'x-articles-publisher' ),
 			'coverMissing'       => __( 'X draft created (without cover image). The featured image could not be uploaded to X.', 'x-articles-publisher' ),
 			'draftWithNotices'   => __( 'X draft created (with notices).', 'x-articles-publisher' ),
-			'resetDraft'         => __( 'Reset draft link to retry', 'x-articles-publisher' ),
-			'resetDraftConfirm'  => __( 'Clear the stored X draft link and create a new draft? This does not delete the draft on X.', 'x-articles-publisher' ),
+			'resetDraft'         => __( 'Reset & create new X draft', 'x-articles-publisher' ),
+			'resetDraftConfirm'  => __( 'Reset the saved X draft link and immediately create a new draft? This does not delete the existing draft on X.', 'x-articles-publisher' ),
 		);
 	}
 

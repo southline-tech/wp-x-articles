@@ -7,6 +7,18 @@ DIST="$ROOT/dist"
 STAGE="$DIST/x-articles-publisher"
 ZIP="$DIST/x-articles-publisher.zip"
 
+# GitHub release asset name (e.g. x-articles-publisher-1.1.3.zip).
+VERSION="$(
+	grep -E "define\(\s*'WPXA_VERSION'" "$ROOT/x-articles-publisher.php" \
+		| head -n1 \
+		| sed -E "s/.*'WPXA_VERSION',\s*'([^']+)'.*/\1/"
+)"
+if [[ -z "$VERSION" || "$VERSION" == *"WPXA_VERSION"* ]]; then
+	echo "ERROR: could not parse WPXA_VERSION from x-articles-publisher.php" >&2
+	exit 1
+fi
+VERSIONED_ZIP="$DIST/x-articles-publisher-${VERSION}.zip"
+
 rm -rf "$DIST"
 mkdir -p "$STAGE"
 
@@ -62,15 +74,19 @@ find "$STAGE" -name 'index.php' -print >/dev/null
 	zip -rq "x-articles-publisher.zip" "x-articles-publisher"
 )
 
+cp -f "$ZIP" "$VERSIONED_ZIP"
 echo "Built $ZIP"
+echo "Built $VERSIONED_ZIP"
 # Capture once so head/grep -q cannot SIGPIPE unzip under pipefail.
 ZIP_LIST="$(unzip -l "$ZIP")"
 echo "--- zip listing (head) ---"
 head -n 40 <<< "$ZIP_LIST"
 echo "---"
 test -f "$STAGE/x-articles-publisher.php"
+test -f "$VERSIONED_ZIP"
 grep -q 'x-articles-publisher/x-articles-publisher.php' <<< "$ZIP_LIST"
 echo "OK: x-articles-publisher/x-articles-publisher.php present"
+echo "OK: versioned zip x-articles-publisher-${VERSION}.zip"
 
 # Gutenberg "Read on X" block editor script must ship in every release zip.
 if [[ ! -f "$STAGE/blocks/read-on-x/block.js" ]]; then

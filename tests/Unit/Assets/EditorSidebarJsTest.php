@@ -74,6 +74,30 @@ final class EditorSidebarJsTest extends TestCase {
 		$this->assertStringContainsString( 'resetDraft', $src );
 		$this->assertStringContainsString( 'coverMissing', $src );
 		$this->assertStringContainsString( 'draftWithNotices', $src );
+		$this->assertStringContainsString( 'Reset & create new X draft', $src );
+		$this->assertStringContainsString(
+			'Reset the saved X draft link and immediately create a new draft?',
+			$src
+		);
+		$this->assertStringNotContainsString( 'Reset draft link to retry', $src );
+	}
+
+	public function test_missing_cover_notice_is_deduplicated(): void {
+		$src = $this->sidebar_source();
+
+		// Warning notice owns the UI; REST message must not render beside it.
+		$this->assertStringContainsString(
+			'message && ! error && ! showCoverWarning && ! warning',
+			$src
+		);
+		$this->assertStringNotContainsString(
+			'message && ! error && showCoverWarning',
+			$src
+		);
+		$this->assertStringContainsString( "result.status === 'draft_created'", $src );
+		$this->assertStringContainsString( 'setMessage( \'\' )', $src );
+		$this->assertStringContainsString( 'missingCover', $src );
+		$this->assertStringContainsString( 'hasNotices', $src );
 	}
 
 	public function test_clears_stale_not_connected_when_accounts_connected(): void {

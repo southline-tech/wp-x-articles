@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { loginAdmin } from './helpers/auth';
-import { getMockRequests, injectTokens, resetMock } from './helpers/mock-x';
-import { createPost, openGutenbergSidebar, wpxaAction } from './helpers/posts';
+import { getMockRequests, injectTokens, resetMock, setMockConfig } from './helpers/mock-x';
+import { createPost, openGutenbergSidebar, setFeaturedImage, wpxaAction } from './helpers/posts';
 
 test.describe( 'Cover notices + draft retry + no dirty Undo after draft', () => {
 	test.describe.configure( { mode: 'serial' } );
@@ -91,6 +91,10 @@ test.describe( 'Cover notices + draft retry + no dirty Undo after draft', () => 
 			timeout: 15_000,
 		} );
 
+		await expect(
+			page.getByRole( 'button', { name: /Reset & create new X draft/i } )
+		).toBeVisible( { timeout: 10_000 } );
+
 		if ( wasDisabled && ( await undoBefore.count() ) ) {
 			await expect( undoBefore.first() ).toBeDisabled( { timeout: 5_000 } );
 		}
@@ -116,5 +120,55 @@ test.describe( 'Cover notices + draft retry + no dirty Undo after draft', () => 
 		if ( dirty !== null ) {
 			expect( dirty ).toBe( false );
 		}
+	} );
+
+	test( 'missing-cover draft shows one warning notice (not REST message + warning)', async ( {
+		page,
+	} ) => {
+		const post = await createPost( page, {
+			title: `E2E Cover Dedupe ${ Date.now() }`,
+			status: 'publish',
+			meta: { _wpxa_mode: 'manual' },
+		} );
+
+		await setFeaturedImage( page, post.id );
+		await resetMock( page );
+		await setMockConfig( page, {
+			fail_path: '/2/media/upload',
+			next_status: 500,
+		} );
+
+		const draft = await wpxaAction( page, post.id, 'draft' );
+		expect( draft.status, `draft raw: ${ draft.raw.slice( 0, 400 ) }` ).toBe( 200 );
+		expect( draft.data.ok ).toBeTruthy();
+		expect( draft.data.cover_expected ).toBe( true );
+		expect( draft.data.cover_attached ).toBe( false );
+		expect( String( draft.data.message || '' ) ).toMatch( /without cover image/i );
+
+		// Load editor from saved meta (cover warning on draft_created without cover).
+		await openGutenbergSidebar( page, post.id );
+
+		await expect( page.locator( '.wpxa-cover-warning' ) ).toBeVisible( { timeout: 15_000 } );
+		await expect( page.locator( '.wpxa-cover-warning' ) ).toContainText(
+			/without cover image/i
+		);
+
+		// Exactly one warning notice in the X Articles panel — not REST message + cover warning.
+		const panel = page.locator( '.wpxa-editor-panel' ).first();
+		const warnings = panel.locator( '.components-notice.is-warning' );
+		await expect( warnings ).toHaveCount( 1 );
+
+		// Fresh create via UI with cover still failing: still a single warning (no REST duplicate).
+		await resetMock( page );
+		await setMockConfig( page, {
+			fail_path: '/2/media/upload',
+			next_status: 500,
+		} );
+		page.once( 'dialog', ( dialog ) => dialog.accept() );
+		await page.getByRole( 'button', { name: /Reset & create new X draft/i } ).click();
+
+		await expect( page.locator( '.wpxa-cover-warning' ) ).toBeVisible( { timeout: 30_000 } );
+		await expect( panel.locator( '.components-notice.is-warning' ) ).toHaveCount( 1 );
+		await expect( panel.locator( '.components-notice.is-success' ) ).toHaveCount( 0 );
 	} );
 } );

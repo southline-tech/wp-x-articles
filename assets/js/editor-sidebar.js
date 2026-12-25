@@ -310,7 +310,7 @@
 			if ( force ) {
 				var confirmMsg =
 					i18n.resetDraftConfirm ||
-					'Clear the stored X draft link and create a new draft? This does not delete the draft on X.';
+					'Reset the saved X draft link and immediately create a new draft? This does not delete the existing draft on X.';
 				if ( ! window.confirm( confirmMsg ) ) {
 					return;
 				}
@@ -332,8 +332,23 @@
 			apiFetch( fetchOpts )
 				.then( function ( result ) {
 					setBusy( false );
-					setMessage( ( result && result.message ) || '' );
 					applyActionResult( result );
+					// Cover / notice warnings own the UI — skip the REST message so
+					// "X draft created (without cover image)." is not a second notice.
+					var missingCover =
+						!! ( result && result.cover_expected ) &&
+						! ( result && result.cover_attached );
+					var hasNotices =
+						!! ( result && Array.isArray( result.notices ) && result.notices.length );
+					if (
+						( missingCover || hasNotices ) &&
+						result &&
+						result.status === 'draft_created'
+					) {
+						setMessage( '' );
+					} else {
+						setMessage( ( result && result.message ) || '' );
+					}
 					// Intentionally do not call editPost / updateMetaBatch for
 					// server-written status meta (_wpxa_status, _wpxa_article_id, …).
 				} )
@@ -414,6 +429,9 @@
 				  )
 				: null,
 			error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
+			// Single warning notice: coverMissing/draftWithNotices + stored notices.
+			// Do not also render the REST success message (e.g. "without cover image")
+			// — that duplicated the same warning in the sidebar.
 			showCoverWarning || warning
 				? el(
 						Notice,
@@ -423,11 +441,8 @@
 							'X draft created (without cover image). The featured image could not be uploaded to X.'
 				  )
 				: null,
-			message && ! error && ! showCoverWarning
+			message && ! error && ! showCoverWarning && ! warning
 				? el( Notice, { status: 'success', isDismissible: false }, message )
-				: null,
-			message && ! error && showCoverWarning
-				? el( Notice, { status: 'warning', isDismissible: false }, message )
 				: null,
 			el(
 				'div',
@@ -478,7 +493,7 @@
 									runAction( 'draft', { force: true } );
 								},
 							},
-							i18n.resetDraft || 'Reset draft link to retry'
+							i18n.resetDraft || 'Reset & create new X draft'
 					  )
 					: null,
 				busy ? el( Spinner, null ) : null

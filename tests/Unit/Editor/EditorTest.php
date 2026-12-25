@@ -121,4 +121,22 @@ final class EditorTest extends TestCase {
 		}
 		$this->assertTrue( $found );
 	}
+
+	public function test_reset_draft_button_and_confirm_copy(): void {
+		$path = WPXA_DIR . 'includes/Editor/class-wpxa-editor.php';
+		$this->assertFileExists( $path );
+		$src = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+
+		$this->assertStringContainsString( 'Reset & create new X draft', $src );
+		$this->assertStringContainsString(
+			'Reset the saved X draft link and immediately create a new draft?',
+			$src
+		);
+		$this->assertStringNotContainsString( 'Reset draft link to retry', $src );
+		$this->assertStringNotContainsString(
+			'Clear the stored X draft link and create a new draft?',
+			$src
+		);
+	}
 }
