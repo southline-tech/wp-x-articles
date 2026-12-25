@@ -4,7 +4,7 @@ Tags: x, twitter, articles, publishing, social
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,7 +48,7 @@ OAuth credentials and tokens for your connected account, plus the article title,
 
 = Will edits on WordPress update the X Article? =
 
-Not in v1.1.2. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
+Not in v1.1.3. X Articles have no documented update endpoint. After publish, WordPress edits do not sync to X.
 
 = Does the X teaser post automatically? =
 
@@ -66,10 +66,14 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 
 == Changelog ==
 
+= 1.1.3 =
+* Deduplicate the missing-cover sidebar notice so draft-without-cover shows one warning (with the upload error reason) instead of duplicating the REST success message.
+* Renamed force-retry control to “Reset & create new X draft” with clearer confirmation that confirming resets the saved link and immediately creates a new draft.
+
 = 1.1.2 =
 * Surface cover/media upload failures: Publisher and REST return `notices`, `cover_expected`, and `cover_attached`; editor shows a warning when a draft is created without its cover.
 * Persist sanitized `_wpxa_last_notices` and log media upload errors when `WP_DEBUG` is on (tokens redacted).
-* “Reset draft link to retry” (`force` on `/draft`) recreates a draft when status is `draft_created` only — never overwrites a published article.
+* “Reset & create new X draft” (`force` on `/draft`) recreates a draft when status is `draft_created` only — never overwrites a published article.
 * Gutenberg sidebar no longer calls `editPost` for server-written status meta after Create X Draft / Publish (fixes dirty state and Undo).
 * Hide stale “Not connected to X” failure when an account is connected (including Pro Managed/BYO via `wpxa_accounts`).
 
@@ -90,6 +94,9 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 * Initial release: OAuth PKCE, content converter, publish flow, editor UI, cross-link, KH Author Suite compatibility, Playground E2E harness.
 
 == Upgrade Notice ==
+
+= 1.1.3 =
+UX polish: single missing-cover warning notice; clearer “Reset & create new X draft” label and confirmation.
 
 = 1.1.1 =
 Dogfood fixes: add-on transport hooks, account-aware connection status, ZIP block packaging, Mode dropdown dirty-state fix.

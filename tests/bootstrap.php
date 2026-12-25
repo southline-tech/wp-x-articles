@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 }
 if ( ! defined( 'WPXA_VERSION' ) ) {
-	define( 'WPXA_VERSION', '1.1.1' );
+	define( 'WPXA_VERSION', '1.1.3' );
 }
 if ( ! defined( 'WPXA_FILE' ) ) {
 	define( 'WPXA_FILE', dirname( __DIR__ ) . '/x-articles-publisher.php' );
