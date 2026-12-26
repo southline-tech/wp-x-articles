@@ -274,7 +274,7 @@ final class Settings {
 	}
 
 	/**
-	 * Enqueue admin CSS on the settings page.
+	 * Enqueue admin CSS/JS on the settings page.
 	 *
 	 * @param string $hook Current admin hook.
 	 */
@@ -288,6 +288,24 @@ final class Settings {
 			WPXA_URL . 'assets/css/admin.css',
 			array(),
 			WPXA_VERSION
+		);
+
+		wp_enqueue_script(
+			'wpxa-admin-settings',
+			WPXA_URL . 'assets/js/admin-settings.js',
+			array(),
+			WPXA_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'wpxa-admin-settings',
+			'wpxaAdminSettings',
+			array(
+				'i18n' => array(
+					'saving' => __( 'Saving…', 'x-articles-publisher' ),
+				),
+			)
 		);
 	}
 

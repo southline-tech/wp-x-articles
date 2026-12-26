@@ -246,6 +246,55 @@ final class SettingsUiTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/settings_errors\s*\(\s*\)/', $src );
 	}
 
+	public function test_enqueue_assets_loads_settings_script_with_saving_i18n(): void {
+		/** @var array<int,array<int,mixed>> $styles */
+		$styles = array();
+		/** @var array<int,array<int,mixed>> $scripts */
+		$scripts = array();
+		/** @var array<int,array<int,mixed>> $localized */
+		$localized = array();
+
+		Functions\when( 'wp_enqueue_style' )->alias(
+			static function ( ...$args ) use ( &$styles ) {
+				$styles[] = $args;
+			}
+		);
+		Functions\when( 'wp_enqueue_script' )->alias(
+			static function ( ...$args ) use ( &$scripts ) {
+				$scripts[] = $args;
+			}
+		);
+		Functions\when( 'wp_localize_script' )->alias(
+			static function ( ...$args ) use ( &$localized ) {
+				$localized[] = $args;
+			}
+		);
+
+		$this->settings()->enqueue_assets( 'toplevel_page_' . Settings::PAGE );
+
+		$this->assertNotEmpty( $styles );
+		$this->assertSame( 'wpxa-admin', $styles[0][0] );
+
+		$this->assertCount( 1, $scripts );
+		$this->assertSame( 'wpxa-admin-settings', $scripts[0][0] );
+		$this->assertStringContainsString( 'assets/js/admin-settings.js', (string) $scripts[0][1] );
+		$this->assertTrue( (bool) $scripts[0][4] );
+
+		$this->assertCount( 1, $localized );
+		$this->assertSame( 'wpxa-admin-settings', $localized[0][0] );
+		$this->assertSame( 'wpxaAdminSettings', $localized[0][1] );
+		$this->assertIsArray( $localized[0][2] );
+		$this->assertSame( 'Saving…', $localized[0][2]['i18n']['saving'] );
+
+		$styles    = array();
+		$scripts   = array();
+		$localized = array();
+		$this->settings()->enqueue_assets( 'index.php' );
+		$this->assertSame( array(), $styles );
+		$this->assertSame( array(), $scripts );
+		$this->assertSame( array(), $localized );
+	}
+
 	public function test_connection_tab_renders_managed_addon_and_dev_guide_links(): void {
 		$html = $this->render_connection_fields_html();
 
