@@ -38,6 +38,16 @@ final class Settings {
 	public const PRICING_URL = 'https://xarticles.pub/#pricing';
 
 	/**
+	 * Pricing URL with the optional Managed (+$10/mo) add-on pre-toggled.
+	 */
+	public const MANAGED_PRICING_URL = 'https://xarticles.pub/?managed=1#pricing';
+
+	/**
+	 * Step-by-step X Developer Console OAuth app setup guide.
+	 */
+	public const DEV_APP_DOCS_URL = 'https://xarticles.pub/docs/x-developer-app';
+
+	/**
 	 * Crypto for client_secret.
 	 *
 	 * @var Crypto
@@ -637,9 +647,9 @@ final class Settings {
 					<?php
 					echo wp_kses(
 						sprintf(
-							/* translators: %s: pricing URL */
+							/* translators: %s: Managed add-on pricing URL */
 							__( 'Don\'t want to configure an X Developer App? <a href="%s" target="_blank" rel="noopener noreferrer">Skip dev setup with Pro + the optional Managed add-on (+$10/mo)</a>.', 'x-articles-publisher' ),
-							esc_url( self::PRICING_URL )
+							esc_url( self::MANAGED_PRICING_URL )
 						),
 						array(
 							'a' => array(
@@ -684,6 +694,16 @@ final class Settings {
 						/>
 						<p class="description">
 							<?php echo esc_html__( 'Stored encrypted. Leave blank when saving to keep the existing secret.', 'x-articles-publisher' ); ?>
+						</p>
+						<p class="description">
+							<?php
+							echo esc_html__( 'Need help finding your OAuth 2.0 Client ID and Client Secret? ', 'x-articles-publisher' );
+							printf(
+								'<a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a>',
+								esc_url( self::DEV_APP_DOCS_URL ),
+								esc_html__( 'Follow the step-by-step X Developer Console guide →', 'x-articles-publisher' )
+							);
+							?>
 						</p>
 					</td>
 				</tr>
