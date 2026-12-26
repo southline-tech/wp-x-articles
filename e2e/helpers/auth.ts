@@ -36,7 +36,7 @@ export async function ensureNonces( page: Page, force = false ): Promise<{ rest:
 		}
 	}
 
-	await page.goto( '/wp-admin/options-general.php?page=wpxa-settings', {
+	await page.goto( '/wp-admin/admin.php?page=wpxa-settings', {
 		waitUntil: 'domcontentloaded',
 	} );
 

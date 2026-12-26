@@ -75,8 +75,18 @@ final class EditorTest extends TestCase {
 		}
 		$this->assertContains( 'wpxa_articles', $ids );
 		$this->assertContains( 'wpxa_teaser', $ids );
+		// Classic keeps separate boxes; Gutenberg merges Companion Teaser into X Articles.
 		// Two post types × articles + teaser panels.
 		$this->assertCount( 4, $this->meta_boxes );
+
+		$articles_title = null;
+		foreach ( $this->meta_boxes as $args ) {
+			if ( 'wpxa_articles' === $args[0] ) {
+				$articles_title = $args[1];
+				break;
+			}
+		}
+		$this->assertSame( 'X Articles', $articles_title );
 	}
 
 	public function test_save_meta_box_skips_gutenberg_meta_box_loader(): void {

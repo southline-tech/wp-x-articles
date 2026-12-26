@@ -202,7 +202,7 @@ function wpxa_seed_kh_stories( array $urls ): array {
  * @param array<string,int|string> $urls URLs.
  */
 function wpxa_seed_write_urls( array $urls ): void {
-	$urls['settings']     = '/wp-admin/options-general.php?page=wpxa-settings';
+	$urls['settings']     = '/wp-admin/admin.php?page=wpxa-settings';
 	$urls['admin']        = '/wp-admin/';
 	$urls['newPost']      = '/wp-admin/post-new.php';
 	$urls['newClassic']   = '/wp-admin/post-new.php?classic-editor';

@@ -21,7 +21,7 @@ Features:
 * Bring-your-own X Developer App with OAuth 2.0 PKCE, encrypted credential storage, and automatic token refresh
 * Gutenberg and Classic content converted to X DraftJS `content_state`
 * Per-post mode: Publish, Draft, Skip, or inherit the site default
-* Block Editor sidebar and Classic Editor meta box with manual “Publish to X Articles now”
+* Block Editor sidebar and Classic Editor meta box with manual “Publish to X Articles”
 * Draft-first single-post X teaser with live weighted character counter and optional featured image
 * Works with WordPress scheduled posts (`future` → `publish`)
 * Idempotency so updating an already-published post never creates a second X Article
@@ -33,7 +33,7 @@ Features:
 
 1. Upload the `x-articles-publisher` folder to `/wp-content/plugins/`, or upload the release zip via **Plugins → Add New → Upload Plugin**.
 2. Activate **X Articles Publisher** through the **Plugins** menu.
-3. Go to **Settings → X Articles Publisher**, enter your X Developer App Client ID and Client Secret, and register the shown Redirect URI in the X Developer Console.
+3. Go to **X Articles**, enter your X Developer App Client ID and Client Secret, and register the shown Redirect URI in the X Developer Console.
 4. Click **Connect to X**, then choose which post types and default publishing mode to use.
 
 == Frequently Asked Questions ==
@@ -60,8 +60,8 @@ Yes. Enable `kh_short_story` in settings. Standalone stories and chapters publis
 
 == Screenshots ==
 
-1. Settings → X Articles Publisher connection and publishing options
-2. Block Editor “X Articles Publisher” sidebar
+1. Top-level X Articles menu with Connection, Publishing, and Upgrade tabs
+2. Block Editor “X Articles” sidebar (unified, with Companion Teaser)
 3. Front-end “Read & Discuss on X” cross-link
 
 == Changelog ==

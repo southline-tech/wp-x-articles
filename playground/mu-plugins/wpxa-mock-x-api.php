@@ -597,7 +597,7 @@ final class WPXA_Mock_X_API {
 					'wpxa_status' => 'connected',
 					'wpxa_detail' => (string) ( $result['username'] ?? '' ),
 				),
-				admin_url( 'options-general.php' )
+				admin_url( 'admin.php' )
 			)
 		);
 		exit;

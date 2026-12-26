@@ -151,4 +151,22 @@ final class EditorSidebarJsTest extends TestCase {
 		$this->assertStringContainsString( 'articleUrl && isSafeXUrl( articleUrl )', $src );
 		$this->assertStringContainsString( 'teaserUrl && isSafeXUrl( teaserUrl )', $src );
 	}
+
+	public function test_unified_panel_with_companion_teaser_and_slots(): void {
+		$src = $this->sidebar_source();
+
+		// Single PluginDocumentSettingPanel registration (no separate teaser panel plugin).
+		$this->assertSame( 1, substr_count( $src, 'PluginDocumentSettingPanel,' ) );
+		$this->assertStringContainsString( "name: 'wpxa-articles'", $src );
+		$this->assertStringNotContainsString( "name: 'wpxa-teaser'", $src );
+		$this->assertStringContainsString( 'CompanionTeaserSection', $src );
+		$this->assertStringContainsString( "name: 'wpxa.editor.accountPicker'", $src );
+		$this->assertStringContainsString( "name: 'wpxa.editor.teaser'", $src );
+		$this->assertStringContainsString( 'isProActive', $src );
+		$this->assertStringContainsString( 'wpxa-editor-upsell', $src );
+		$this->assertStringContainsString( 'primaryIsPublish', $src );
+		$this->assertStringContainsString( 'wpxa-editor-actions--primary', $src );
+		$this->assertStringContainsString( 'wpxa-editor-actions--secondary', $src );
+		$this->assertStringContainsString( "runAction( 'draft', { force: true } )", $src );
+	}
 }

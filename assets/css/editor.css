@@ -6,6 +6,31 @@
 	margin-top: 0.75em;
 }
 
+.wpxa-editor-panel .wpxa-editor-actions--primary {
+	margin-top: 0.75em;
+}
+
+.wpxa-editor-panel .wpxa-editor-actions--secondary {
+	margin-top: 0.35em;
+}
+
+.wpxa-editor-panel .wpxa-editor-actions--more {
+	margin-top: 0.35em;
+}
+
+.wpxa-editor-panel .wpxa-editor-more {
+	margin-top: 0.5em;
+}
+
+.wpxa-editor-panel .wpxa-editor-upsell {
+	margin-top: 1em;
+	opacity: 0.85;
+}
+
+.wpxa-editor-panel .wpxa-companion-teaser {
+	margin-top: 0.75em;
+}
+
 .wpxa-status-badge {
 	display: inline-block;
 	font-weight: 600;
@@ -34,6 +59,10 @@
 	margin-top: 0.5em;
 }
 
+.wpxa-classic-more {
+	margin-top: 0.5em;
+}
+
 .wpxa-teaser-counter {
 	font-size: 12px;
 	color: #646970;
@@ -47,6 +76,7 @@
 }
 
 .wpxa-teaser-panel .components-textarea-control__input,
+.wpxa-companion-teaser .components-textarea-control__input,
 #wpxa_teaser .wpxa-teaser-text {
 	font-family: inherit;
 	line-height: 1.4;

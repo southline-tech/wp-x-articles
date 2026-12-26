@@ -41,6 +41,15 @@ final class Kh_Author_Suite {
 	}
 
 	/**
+	 * Whether KH Author Suite appears to be installed/active.
+	 */
+	public static function is_active(): bool {
+		return defined( 'KH_AUTHOR_SUITE_VERSION' )
+			|| class_exists( 'KH_Author_Suite' )
+			|| class_exists( 'KH_Author_Suite_Short_Stories' );
+	}
+
+	/**
 	 * Whether the post is a KH short story.
 	 *
 	 * @param \WP_Post $post Post.
