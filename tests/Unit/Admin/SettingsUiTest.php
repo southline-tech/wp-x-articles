@@ -245,4 +245,43 @@ final class SettingsUiTest extends TestCase {
 		$this->assertIsString( $src );
 		$this->assertMatchesRegularExpression( '/settings_errors\s*\(\s*\)/', $src );
 	}
+
+	public function test_connection_tab_renders_managed_addon_and_dev_guide_links(): void {
+		$html = $this->render_connection_fields_html();
+
+		$this->assertStringContainsString( 'https://xarticles.pub/?managed=1#pricing', $html );
+		$this->assertStringContainsString( 'Skip dev setup with Pro + the optional Managed add-on (+$10/mo)', $html );
+		$this->assertStringContainsString( 'https://xarticles.pub/docs/x-developer-app', $html );
+		$this->assertStringContainsString( 'Follow the step-by-step X Developer Console guide', $html );
+		$this->assertStringContainsString( 'Need help finding your OAuth 2.0 Client ID and Client Secret?', $html );
+
+		// General Pro upgrade links stay on the plain pricing hash (no managed pre-toggle).
+		$this->assertSame( 'https://xarticles.pub/#pricing', Settings::PRICING_URL );
+		$this->assertSame( 'https://xarticles.pub/?managed=1#pricing', Settings::MANAGED_PRICING_URL );
+		$this->assertSame( 'https://xarticles.pub/docs/x-developer-app', Settings::DEV_APP_DOCS_URL );
+	}
+
+	public function test_connection_tab_hides_managed_upsell_when_pro_active(): void {
+		add_filter( 'wpxa_is_pro_active', static fn() => true );
+		$html = $this->render_connection_fields_html();
+
+		$this->assertStringNotContainsString( 'https://xarticles.pub/?managed=1#pricing', $html );
+		$this->assertStringContainsString( 'https://xarticles.pub/docs/x-developer-app', $html );
+	}
+
+	/**
+	 * Capture Connection tab credential panel HTML.
+	 */
+	private function render_connection_fields_html(): string {
+		$settings = $this->settings();
+		$method   = new \ReflectionMethod( Settings::class, 'render_connection_fields' );
+		$method->setAccessible( true );
+
+		ob_start();
+		$method->invoke( $settings );
+		$html = (string) ob_get_clean();
+
+		$this->assertNotSame( '', $html );
+		return $html;
+	}
 }

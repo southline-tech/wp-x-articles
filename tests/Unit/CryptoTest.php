@@ -35,7 +35,11 @@ final class CryptoTest extends TestCase {
 	public function test_tampered_payload_fails_closed(): void {
 		$crypto    = new Crypto();
 		$encrypted = $crypto->encrypt( 'token' );
-		$tampered  = substr( $encrypted, 0, -2 ) . 'xx';
+		$prefix_len = 3; // "s1:" or "o1:"
+		$body       = substr( $encrypted, $prefix_len );
+		$mid        = (int) max( 1, (int) floor( strlen( $body ) / 2 ) );
+		$flip       = ( 'A' === $body[ $mid ] ) ? 'B' : 'A';
+		$tampered   = substr( $encrypted, 0, $prefix_len ) . substr( $body, 0, $mid ) . $flip . substr( $body, $mid + 1 );
 		$this->assertSame( '', $crypto->decrypt( $tampered ) );
 	}
 
@@ -62,8 +66,15 @@ final class CryptoTest extends TestCase {
 	public function test_is_encrypted_tampered_or_invalid_prefix_is_false(): void {
 		$crypto    = new Crypto();
 		$encrypted = $crypto->encrypt( 'token' );
-		$tampered  = substr( $encrypted, 0, -2 ) . 'xx';
+		// Flip a character in the ciphertext body (not trailing base64 padding), so
+		// decode still succeeds but the MAC/tag check fails closed.
+		$prefix_len = 3; // "s1:" or "o1:"
+		$body       = substr( $encrypted, $prefix_len );
+		$mid        = (int) max( 1, (int) floor( strlen( $body ) / 2 ) );
+		$flip       = ( 'A' === $body[ $mid ] ) ? 'B' : 'A';
+		$tampered   = substr( $encrypted, 0, $prefix_len ) . substr( $body, 0, $mid ) . $flip . substr( $body, $mid + 1 );
 
+		$this->assertNotSame( $encrypted, $tampered );
 		$this->assertFalse( $crypto->is_encrypted( $tampered ) );
 		$this->assertFalse( $crypto->is_encrypted( 's1:not-valid-base64!!!' ) );
 		$this->assertFalse( $crypto->is_encrypted( 'o1:not-valid-base64!!!' ) );
