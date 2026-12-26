@@ -70,12 +70,12 @@ final class Editor {
 		$panels = array(
 			'articles' => array(
 				'id'      => 'articles',
-				'title'   => __( 'X Articles Publisher', 'x-articles-publisher' ),
+				'title'   => __( 'X Articles', 'x-articles-publisher' ),
 				'enabled' => true,
 			),
 			'teaser'   => array(
 				'id'      => 'teaser',
-				'title'   => __( 'X Teaser', 'x-articles-publisher' ),
+				'title'   => __( 'Companion Teaser', 'x-articles-publisher' ),
 				'enabled' => true,
 			),
 		);
@@ -121,7 +121,7 @@ final class Editor {
 			if ( ! empty( $panels['articles']['enabled'] ) ) {
 				add_meta_box(
 					'wpxa_articles',
-					(string) ( $panels['articles']['title'] ?? __( 'X Articles Publisher', 'x-articles-publisher' ) ),
+					(string) ( $panels['articles']['title'] ?? __( 'X Articles', 'x-articles-publisher' ) ),
 					array( $this, 'render_meta_box' ),
 					$type,
 					'side',
@@ -133,10 +133,11 @@ final class Editor {
 					)
 				);
 			}
+			// Classic keeps a separate Companion Teaser box; Gutenberg merges it into X Articles.
 			if ( ! empty( $panels['teaser']['enabled'] ) ) {
 				add_meta_box(
 					'wpxa_teaser',
-					(string) ( $panels['teaser']['title'] ?? __( 'X Teaser', 'x-articles-publisher' ) ),
+					(string) ( $panels['teaser']['title'] ?? __( 'Companion Teaser', 'x-articles-publisher' ) ),
 					array( $this, 'render_teaser_meta_box' ),
 					$type,
 					'side',
@@ -172,6 +173,9 @@ final class Editor {
 		$show_error      = '' !== $error && ! ( $connected && $this->is_not_connected_message( $error ) );
 		$missing_cover   = $cover_expected && ! $cover_attached && Meta::STATUS_DRAFT_CREATED === $status;
 		$show_notices    = ! empty( $notices ) && Meta::STATUS_DRAFT_CREATED === $status;
+		$default_mode    = (string) ( $this->settings->get()['default_mode'] ?? 'manual' );
+		$effective_mode  = '' !== $mode ? $mode : $default_mode;
+		$primary_publish = 'publish' === $effective_mode;
 		?>
 		<p>
 			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'x-articles-publisher' ); ?></strong></label><br />
@@ -200,7 +204,7 @@ final class Editor {
 		<?php if ( '' !== $url ) : ?>
 			<p>
 				<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer">
-					<?php echo esc_html__( 'View on X', 'x-articles-publisher' ); ?>
+					<?php echo esc_html__( 'Open on X', 'x-articles-publisher' ); ?>
 				</a>
 			</p>
 		<?php endif; ?>
@@ -231,28 +235,49 @@ final class Editor {
 				<?php endforeach; ?>
 			</div>
 		<?php endif; ?>
-		<p class="wpxa-classic-actions">
-			<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-				<?php echo esc_html__( 'Publish to X Articles now', 'x-articles-publisher' ); ?>
-			</button>
-			<button type="button" class="button wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-				<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
-			</button>
-			<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
-				<button type="button" class="button wpxa-action" data-wpxa-action="publish-draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Publish existing X draft', 'x-articles-publisher' ); ?>
+		<p class="wpxa-classic-actions wpxa-classic-actions--primary">
+			<?php if ( $primary_publish ) : ?>
+				<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+					<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
 				</button>
-				<button
-					type="button"
-					class="button wpxa-action"
-					data-wpxa-action="draft"
-					data-wpxa-force="1"
-					data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
-				>
-					<?php echo esc_html__( 'Reset & create new X draft', 'x-articles-publisher' ); ?>
+			<?php else : ?>
+				<button type="button" class="button button-primary wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+					<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
 				</button>
 			<?php endif; ?>
 		</p>
+		<p class="wpxa-classic-actions wpxa-classic-actions--secondary">
+			<?php if ( $primary_publish ) : ?>
+				<button type="button" class="button wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+					<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
+				</button>
+			<?php else : ?>
+				<button type="button" class="button wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+					<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
+				</button>
+			<?php endif; ?>
+			<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
+				<button type="button" class="button wpxa-action" data-wpxa-action="publish-draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+					<?php echo esc_html__( 'Publish draft', 'x-articles-publisher' ); ?>
+				</button>
+			<?php endif; ?>
+		</p>
+		<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
+			<details class="wpxa-classic-more">
+				<summary><?php echo esc_html__( 'More actions', 'x-articles-publisher' ); ?></summary>
+				<p class="wpxa-classic-actions">
+					<button
+						type="button"
+						class="button wpxa-action"
+						data-wpxa-action="draft"
+						data-wpxa-force="1"
+						data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
+					>
+						<?php echo esc_html__( 'Reset & create new X draft', 'x-articles-publisher' ); ?>
+					</button>
+				</p>
+			</details>
+		<?php endif; ?>
 		<p class="wpxa-classic-feedback" aria-live="polite"></p>
 		<?php
 	}
@@ -418,6 +443,8 @@ final class Editor {
 				'defaultMode'   => (string) ( $this->settings->get()['default_mode'] ?? 'manual' ),
 				'connected'     => Accounts::is_connected(),
 				'accounts'      => Accounts::list(),
+				'isProActive'   => Settings::is_pro_active(),
+				'pricingUrl'    => Settings::PRICING_URL,
 				'panels'        => array_values( $this->editor_panels( $post_id ) ),
 				'teaser'        => array(
 					'maxLength' => Teaser::MAX_WEIGHTED_LENGTH,
@@ -483,8 +510,10 @@ final class Editor {
 	 */
 	private function i18n(): array {
 		return array(
-			'panelTitle'         => __( 'X Articles Publisher', 'x-articles-publisher' ),
-			'teaserPanelTitle'   => __( 'X Teaser', 'x-articles-publisher' ),
+			'panelTitle'         => __( 'X Articles', 'x-articles-publisher' ),
+			'teaserPanelTitle'   => __( 'Companion Teaser', 'x-articles-publisher' ),
+			'companionTeaser'    => __( 'Companion Teaser', 'x-articles-publisher' ),
+			'moreActions'        => __( 'More actions', 'x-articles-publisher' ),
 			'mode'               => __( 'Mode', 'x-articles-publisher' ),
 			'inherit'            => __( 'Inherit default', 'x-articles-publisher' ),
 			'publish'            => __( 'Publish', 'x-articles-publisher' ),
@@ -492,10 +521,11 @@ final class Editor {
 			'skip'               => __( 'Skip', 'x-articles-publisher' ),
 			'customTitle'        => __( 'Custom X title', 'x-articles-publisher' ),
 			'status'             => __( 'Status', 'x-articles-publisher' ),
-			'viewOnX'            => __( 'View on X', 'x-articles-publisher' ),
-			'publishNow'         => __( 'Publish to X Articles now', 'x-articles-publisher' ),
+			'viewOnX'            => __( 'Open on X', 'x-articles-publisher' ),
+			'openOnX'            => __( 'Open on X', 'x-articles-publisher' ),
+			'publishNow'         => __( 'Publish to X Articles', 'x-articles-publisher' ),
 			'createDraft'        => __( 'Create X Draft', 'x-articles-publisher' ),
-			'publishDraft'       => __( 'Publish existing X draft', 'x-articles-publisher' ),
+			'publishDraft'       => __( 'Publish draft', 'x-articles-publisher' ),
 			'noSync'             => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'x-articles-publisher' ),
 			'working'            => __( 'Working…', 'x-articles-publisher' ),
 			'error'              => __( 'Request failed.', 'x-articles-publisher' ),
@@ -521,6 +551,7 @@ final class Editor {
 			'draftWithNotices'   => __( 'X draft created (with notices).', 'x-articles-publisher' ),
 			'resetDraft'         => __( 'Reset & create new X draft', 'x-articles-publisher' ),
 			'resetDraftConfirm'  => __( 'Reset the saved X draft link and immediately create a new draft? This does not delete the existing draft on X.', 'x-articles-publisher' ),
+			'proUpsell'          => __( 'Want auto-publish, multi-account routing, or bulk backfill? See Pro', 'x-articles-publisher' ),
 		);
 	}
 

@@ -1,0 +1,248 @@
+<?php
+/**
+ * Settings UI / menu / tabs tests.
+ *
+ * @package WPXA
+ */
+
+declare(strict_types=1);
+
+namespace WPXA\Tests\Unit\Admin;
+
+use Brain\Monkey\Functions;
+use WPXA\Admin\Settings;
+use WPXA\Auth\Crypto;
+use WPXA\Tests\Unit\TestCase;
+
+/**
+ * @covers \WPXA\Admin\Settings
+ */
+final class SettingsUiTest extends TestCase {
+
+	/** @var array<int,array<int,mixed>> */
+	private array $menu_pages = array();
+
+	/** @var array<string,mixed>|null */
+	private ?array $last_redirect = null;
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->menu_pages   = array();
+		$this->last_redirect = null;
+		$this->options['wpxa_settings'] = Settings::defaults();
+
+		$pages = &$this->menu_pages;
+		Functions\when( 'add_menu_page' )->alias(
+			static function ( ...$args ) use ( &$pages ) {
+				$pages[] = $args;
+				return 'toplevel_page_wpxa-settings';
+			}
+		);
+		Functions\when( 'add_options_page' )->alias(
+			static function () {
+				throw new \RuntimeException( 'add_options_page must not be used for the settings menu' );
+			}
+		);
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $args, $url = '' ) {
+				if ( is_array( $args ) ) {
+					return (string) $url . ( false === strpos( (string) $url, '?' ) ? '?' : '&' ) . http_build_query( $args );
+				}
+				return (string) $url;
+			}
+		);
+		$redirect = &$this->last_redirect;
+		Functions\when( 'wp_safe_redirect' )->alias(
+			static function ( $url ) use ( &$redirect ) {
+				$redirect = array( 'url' => (string) $url );
+				return true;
+			}
+		);
+		Functions\when( 'wp_die' )->alias(
+			static function ( $message = '' ) {
+				throw new \RuntimeException( (string) $message );
+			}
+		);
+		Functions\when( 'checked' )->justReturn( '' );
+		Functions\when( 'selected' )->justReturn( '' );
+		Functions\when( 'settings_fields' )->justReturn( null );
+		Functions\when( 'submit_button' )->justReturn( null );
+		Functions\when( 'wp_nonce_url' )->alias(
+			static function ( $url ) {
+				return (string) $url;
+			}
+		);
+		Functions\when( 'wp_kses' )->alias(
+			static function ( $content ) {
+				return (string) $content;
+			}
+		);
+	}
+
+	private function settings(): Settings {
+		return new Settings( new Crypto() );
+	}
+
+	public function test_is_pro_active_defaults_and_filter(): void {
+		$this->assertFalse( Settings::is_pro_active() );
+
+		add_filter( 'wpxa_is_pro_active', static fn() => true );
+		$this->assertTrue( Settings::is_pro_active() );
+	}
+
+	public function test_add_menu_registers_top_level_page(): void {
+		$this->settings()->add_menu();
+
+		$this->assertCount( 1, $this->menu_pages );
+		$args = $this->menu_pages[0];
+		$this->assertSame( 'X Articles Publisher', $args[0] );
+		$this->assertSame( 'X Articles', $args[1] );
+		$this->assertSame( 'manage_options', $args[2] );
+		$this->assertSame( Settings::PAGE, $args[3] );
+		$this->assertSame( 58, $args[6] );
+		$this->assertStringStartsWith( 'data:image/svg+xml;base64,', (string) $args[5] );
+	}
+
+	public function test_page_title_filter(): void {
+		add_filter(
+			'wpxa_settings_page_title',
+			static function () {
+				return 'X Articles Publisher Pro';
+			}
+		);
+		$this->assertSame( 'X Articles Publisher Pro', Settings::page_title() );
+	}
+
+	public function test_settings_tabs_include_upgrade_unless_pro(): void {
+		$tabs = $this->settings()->settings_tabs();
+		$this->assertArrayHasKey( 'connection', $tabs );
+		$this->assertArrayHasKey( 'publishing', $tabs );
+		$this->assertArrayHasKey( 'upgrade', $tabs );
+		$this->assertTrue( $tabs['connection']['has_save_button'] );
+		$this->assertTrue( $tabs['publishing']['has_save_button'] );
+		$this->assertFalse( $tabs['upgrade']['has_save_button'] );
+
+		add_filter( 'wpxa_is_pro_active', static fn() => true );
+		$tabs = $this->settings()->settings_tabs();
+		$this->assertArrayNotHasKey( 'upgrade', $tabs );
+	}
+
+	public function test_custom_tabs_default_has_save_button_false(): void {
+		add_filter(
+			'wpxa_settings_tabs',
+			static function ( array $tabs ) {
+				$tabs['accounts'] = array(
+					'id'      => 'accounts',
+					'label'   => 'Accounts',
+					'enabled' => true,
+				);
+				return $tabs;
+			}
+		);
+		$tabs = $this->settings()->settings_tabs();
+		$this->assertFalse( $tabs['accounts']['has_save_button'] );
+	}
+
+	public function test_public_post_type_slugs_exclude_attachment(): void {
+		Functions\when( 'get_post_types' )->justReturn(
+			array(
+				'post'       => 'post',
+				'page'       => 'page',
+				'attachment' => 'attachment',
+			)
+		);
+		$slugs = $this->settings()->public_post_type_slugs();
+		$this->assertContains( 'post', $slugs );
+		$this->assertContains( 'page', $slugs );
+		$this->assertNotContains( 'attachment', $slugs );
+	}
+
+	public function test_settings_url_points_at_admin_php(): void {
+		$url = Settings::settings_url( array( 'tab' => 'publishing' ) );
+		$this->assertStringContainsString( 'admin.php', $url );
+		$this->assertStringContainsString( 'page=wpxa-settings', $url );
+		$this->assertStringContainsString( 'tab=publishing', $url );
+		$this->assertStringNotContainsString( 'options-general.php', $url );
+	}
+
+	public function test_legacy_redirect_method_targets_admin_php(): void {
+		$path = WPXA_DIR . 'includes/Admin/class-wpxa-settings.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringContainsString( 'function maybe_redirect_legacy_settings', $src );
+		$this->assertStringContainsString( "options-general.php' !== \$pagenow", $src );
+		$this->assertStringContainsString( "admin_url( 'admin.php' )", $src );
+		$this->assertStringContainsString( 'wp_safe_redirect', $src );
+	}
+
+	public function test_plugin_action_links_include_settings_and_upgrade(): void {
+		$links = $this->settings()->plugin_action_links( array( 'deactivate' => '<a>Deactivate</a>' ) );
+		$this->assertArrayHasKey( 0, array_values( $links ) );
+		$joined = implode( ' ', $links );
+		$this->assertStringContainsString( 'Settings', $joined );
+		$this->assertStringContainsString( 'admin.php', $joined );
+		$this->assertStringContainsString( 'Upgrade to Pro', $joined );
+		$this->assertStringContainsString( 'xarticles.pub/#pricing', $joined );
+		$this->assertStringContainsString( 'noopener noreferrer', $joined );
+
+		add_filter( 'wpxa_is_pro_active', static fn() => true );
+		$links = $this->settings()->plugin_action_links( array() );
+		$joined = implode( ' ', $links );
+		$this->assertStringContainsString( 'Settings', $joined );
+		$this->assertStringNotContainsString( 'Upgrade to Pro', $joined );
+	}
+
+	public function test_sanitize_connection_tab_does_not_wipe_publishing(): void {
+		$crypto = new Crypto();
+		$this->options['wpxa_settings'] = array_merge(
+			Settings::defaults(),
+			array(
+				'client_id'         => 'old',
+				'client_secret'     => $crypto->encrypt( 'sec' ),
+				'post_types'        => array( 'post', 'page' ),
+				'default_mode'      => 'draft',
+				'canonical_footer'  => true,
+				'crosslink_enabled' => true,
+			)
+		);
+
+		$_POST['wpxa_active_tab'] = 'connection';
+		$settings                 = new Settings( $crypto );
+		$out                      = $settings->sanitize(
+			array(
+				'client_id'     => 'new-id',
+				'client_secret' => '',
+			)
+		);
+
+		$this->assertSame( 'new-id', $out['client_id'] );
+		$this->assertSame( array( 'post', 'page' ), $out['post_types'] );
+		$this->assertSame( 'draft', $out['default_mode'] );
+		$this->assertTrue( $out['canonical_footer'] );
+		$this->assertTrue( $out['crosslink_enabled'] );
+		unset( $_POST['wpxa_active_tab'] );
+	}
+
+	public function test_menu_icon_is_monochrome_svg_data_uri(): void {
+		$icon = Settings::menu_icon();
+		$this->assertStringStartsWith( 'data:image/svg+xml;base64,', $icon );
+		$raw = base64_decode( substr( $icon, strlen( 'data:image/svg+xml;base64,' ) ), true );
+		$this->assertIsString( $raw );
+		$this->assertStringContainsString( 'fill="#a7aaad"', $raw );
+		$this->assertStringContainsString( '<svg', $raw );
+	}
+
+	public function test_oauth_redirect_uri_unchanged(): void {
+		$this->assertSame(
+			'http://example.test/wp-admin/admin-post.php?action=wpxa_oauth_callback',
+			\WPXA\Auth\OAuth::redirect_uri()
+		);
+	}
+
+	public function test_render_page_calls_settings_errors(): void {
+		$path = WPXA_DIR . 'includes/Admin/class-wpxa-settings.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertMatchesRegularExpression( '/settings_errors\s*\(\s*\)/', $src );
+	}
+}

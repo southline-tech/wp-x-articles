@@ -122,7 +122,10 @@ test.describe( 'X Teaser (mocked X API)', () => {
 
 		await openGutenbergSidebar( page, post.id );
 
-		const teaserToggle = page.locator( 'button' ).filter( { hasText: 'X Teaser' } ).first();
+		const teaserToggle = page
+			.locator( 'button' )
+			.filter( { hasText: 'Companion Teaser' } )
+			.first();
 		await teaserToggle.waitFor( { state: 'visible', timeout: 30_000 } );
 		for ( let attempt = 0; attempt < 3; attempt++ ) {
 			const btn = page.getByRole( 'button', { name: 'Post teaser to X' } );

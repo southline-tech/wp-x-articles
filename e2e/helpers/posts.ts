@@ -99,7 +99,7 @@ export async function wpxaAction(
 }
 
 /**
- * Open Gutenberg editor for a post and reveal the X Articles Publisher sidebar panel.
+ * Open Gutenberg editor for a post and reveal the X Articles sidebar panel.
  */
 export async function openGutenbergSidebar( page: Page, postId: number ): Promise<void> {
 	await page.goto( `/wp-admin/post.php?post=${ postId }&action=edit&block-editor=1`, {
@@ -134,27 +134,57 @@ export async function openGutenbergSidebar( page: Page, postId: number ): Promis
 		}
 	}
 
-	// Open the X Articles Publisher panel if collapsed.
-	const panelToggle = page.locator( 'button' ).filter( { hasText: 'X Articles Publisher' } ).first();
+	// Open the X Articles panel if collapsed.
+	const panelToggle = page
+		.locator( 'button' )
+		.filter( { hasText: /^X Articles$/ } )
+		.first();
 	await panelToggle.waitFor( { state: 'visible', timeout: 30_000 } );
 	for ( let attempt = 0; attempt < 3; attempt++ ) {
-		const publishBtn = page.getByRole( 'button', { name: 'Publish to X Articles now' } );
-		if ( await publishBtn.isVisible().catch( () => false ) ) {
+		const actionBtn = page
+			.getByRole( 'button', { name: /Publish to X Articles|Create X Draft/ } )
+			.first();
+		if ( await actionBtn.isVisible().catch( () => false ) ) {
 			return;
 		}
 		await panelToggle.click( { force: true } ).catch( () => undefined );
 		await page.waitForTimeout( 500 );
 	}
 
-	await page.waitForSelector( 'text=Publish to X Articles now', { timeout: 30_000 } );
+	await page.waitForSelector( 'text=/Publish to X Articles|Create X Draft/', {
+		timeout: 30_000,
+	} );
 }
 
 /**
- * Click the primary "Publish to X Articles now" button in the Gutenberg sidebar.
+ * Click Publish to X Articles in the Gutenberg sidebar (primary or secondary).
  */
 export async function clickGutenbergPublishNow( page: Page ): Promise<void> {
-	const btn = page.getByRole( 'button', { name: 'Publish to X Articles now' } ).first();
+	const btn = page.getByRole( 'button', { name: 'Publish to X Articles' } ).first();
 	await btn.click();
+}
+
+/**
+ * Navigate to an X Articles settings tab.
+ */
+export async function openSettingsTab(
+	page: Page,
+	tab: 'connection' | 'publishing' | 'upgrade'
+): Promise<void> {
+	await page.goto( `/wp-admin/admin.php?page=wpxa-settings&tab=${ tab }`, {
+		waitUntil: 'domcontentloaded',
+	} );
+}
+
+/**
+ * Click Save settings and wait for the Settings API success notice.
+ */
+export async function saveSettings( page: Page ): Promise<void> {
+	await Promise.all( [
+		page.waitForURL( /settings-updated=true/, { timeout: 20_000 } ),
+		page.getByRole( 'button', { name: 'Save settings' } ).click(),
+	] );
+	await page.waitForSelector( '.notice-success, .updated', { timeout: 10_000 } );
 }
 
 /**

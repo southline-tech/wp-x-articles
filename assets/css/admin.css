@@ -27,3 +27,21 @@
 .wpxa-settings .wpxa-actions .button {
 	margin-right: 0.5em;
 }
+
+.wpxa-settings .wpxa-upsell-note {
+	margin: 0.5em 0 1em;
+}
+
+.wpxa-settings .wpxa-upgrade-table {
+	margin: 1em 0 1.5em;
+	max-width: 720px;
+}
+
+.wpxa-settings .wpxa-upgrade-pricing {
+	max-width: 720px;
+}
+
+.wpxa-settings .wpxa-upgrade-pricing ul {
+	list-style: disc;
+	margin-left: 1.5em;
+}

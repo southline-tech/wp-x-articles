@@ -154,14 +154,16 @@ final class AccountsAndProHooksTest extends TestCase {
 		$tabs     = $settings->settings_tabs();
 		$this->assertArrayHasKey( 'connection', $tabs );
 		$this->assertArrayHasKey( 'publishing', $tabs );
+		$this->assertArrayHasKey( 'upgrade', $tabs );
 
 		add_filter(
 			'wpxa_settings_tabs',
 			static function ( array $tabs ) {
 				$tabs['accounts'] = array(
-					'id'      => 'accounts',
-					'label'   => 'Accounts',
-					'enabled' => true,
+					'id'              => 'accounts',
+					'label'           => 'Accounts',
+					'enabled'         => true,
+					'has_save_button' => true,
 				);
 				return $tabs;
 			}
@@ -170,6 +172,7 @@ final class AccountsAndProHooksTest extends TestCase {
 		$tabs = $settings->settings_tabs();
 		$this->assertArrayHasKey( 'accounts', $tabs );
 		$this->assertSame( 'Accounts', $tabs['accounts']['label'] );
+		$this->assertTrue( $tabs['accounts']['has_save_button'] );
 	}
 
 	public function test_resolve_without_connection_errors(): void {

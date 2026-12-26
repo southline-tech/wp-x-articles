@@ -25,6 +25,8 @@
 	var Button = wp.components.Button;
 	var Spinner = wp.components.Spinner;
 	var Notice = wp.components.Notice;
+	var PanelBody = wp.components.PanelBody;
+	var Slot = wp.components.Slot;
 	var useSelect = wp.data.useSelect;
 	var useDispatch = wp.data.useDispatch;
 	var apiFetch = wp.apiFetch;
@@ -36,13 +38,17 @@
 	var maxLength = teaserCfg.maxLength || 280;
 	var urlWeight = teaserCfg.urlWeight || 23;
 	var panelsCfg = ( window.wpxaEditor && window.wpxaEditor.panels ) || [
-		{ id: 'articles', title: i18n.panelTitle || 'X Articles Publisher', enabled: true },
-		{ id: 'teaser', title: i18n.teaserPanelTitle || 'X Teaser', enabled: true },
+		{ id: 'articles', title: i18n.panelTitle || 'X Articles', enabled: true },
+		{ id: 'teaser', title: i18n.companionTeaser || 'Companion Teaser', enabled: true },
 	];
 	var bootAccounts = ( window.wpxaEditor && window.wpxaEditor.accounts ) || [];
 	var bootConnected =
 		!! ( window.wpxaEditor && window.wpxaEditor.connected ) ||
 		( Array.isArray( bootAccounts ) && bootAccounts.length > 0 );
+	var defaultMode = ( window.wpxaEditor && window.wpxaEditor.defaultMode ) || 'manual';
+	var isProActive = !! ( window.wpxaEditor && window.wpxaEditor.isProActive );
+	var pricingUrl =
+		( window.wpxaEditor && window.wpxaEditor.pricingUrl ) || 'https://xarticles.pub/#pricing';
 
 	function statusLabel( status ) {
 		switch ( status ) {
@@ -121,6 +127,244 @@
 		return [];
 	}
 
+	function CompanionTeaserSection( props ) {
+		var postId = props.postId;
+		var featuredMedia = props.featuredMedia;
+
+		var meta = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
+		}, [] );
+
+		var metaTeaserPostId = typeof meta._wpxa_teaser_post_id === 'string' ? meta._wpxa_teaser_post_id : '';
+		var metaTeaserUrl = typeof meta._wpxa_teaser_url === 'string' ? meta._wpxa_teaser_url : '';
+
+		var teaserPostIdState = useState( metaTeaserPostId );
+		var teaserPostId = teaserPostIdState[ 0 ];
+		var setTeaserPostId = teaserPostIdState[ 1 ];
+		var teaserUrlState = useState( metaTeaserUrl );
+		var teaserUrl = teaserUrlState[ 0 ];
+		var setTeaserUrl = teaserUrlState[ 1 ];
+
+		var textState = useState( '' );
+		var text = textState[ 0 ];
+		var setText = textState[ 1 ];
+		var loadedState = useState( false );
+		var loaded = loadedState[ 0 ];
+		var setLoaded = loadedState[ 1 ];
+		var attachState = useState( false );
+		var attachImage = attachState[ 0 ];
+		var setAttachImage = attachState[ 1 ];
+		var busyState = useState( false );
+		var busy = busyState[ 0 ];
+		var setBusy = busyState[ 1 ];
+		var messageState = useState( '' );
+		var message = messageState[ 0 ];
+		var setMessage = messageState[ 1 ];
+		var errorState = useState( '' );
+		var error = errorState[ 0 ];
+		var setError = errorState[ 1 ];
+
+		useEffect(
+			function () {
+				setTeaserPostId( metaTeaserPostId );
+				setTeaserUrl( metaTeaserUrl );
+			},
+			[ metaTeaserPostId, metaTeaserUrl ]
+		);
+
+		useEffect(
+			function () {
+				if ( ! postId || loaded ) {
+					return;
+				}
+				apiFetch( {
+					path: '/' + restNamespace + '/posts/' + postId + '/teaser',
+					method: 'GET',
+				} )
+					.then( function ( result ) {
+						setLoaded( true );
+						if ( result && typeof result.text === 'string' ) {
+							setText( result.text );
+						}
+						if ( result && result.teaser_post_id ) {
+							setTeaserPostId( result.teaser_post_id );
+							setTeaserUrl( result.teaser_url || '' );
+						}
+					} )
+					.catch( function () {
+						setLoaded( true );
+					} );
+			},
+			[ postId, loaded ]
+		);
+
+		var count = weightedLength( text );
+		var over = count > maxLength;
+
+		function postTeaser( confirm ) {
+			if ( ! postId || busy ) {
+				return;
+			}
+			if ( over ) {
+				setError( i18n.teaserTooLong || 'Teaser exceeds the 280 character weighted limit.' );
+				return;
+			}
+			if ( teaserPostId && ! confirm ) {
+				if (
+					! window.confirm(
+						i18n.teaserConfirm ||
+							'A teaser was already posted for this post. Post another teaser?'
+					)
+				) {
+					return;
+				}
+				confirm = true;
+			}
+
+			setBusy( true );
+			setMessage( i18n.working || 'Working…' );
+			setError( '' );
+
+			apiFetch( {
+				path: '/' + restNamespace + '/posts/' + postId + '/teaser',
+				method: 'POST',
+				data: {
+					text: text,
+					attach_image: !! attachImage,
+					confirm: !! confirm,
+				},
+			} )
+				.then( function ( result ) {
+					setBusy( false );
+					setMessage( ( result && result.message ) || '' );
+					setTeaserPostId( ( result && result.teaser_post_id ) || '' );
+					setTeaserUrl( ( result && result.teaser_url ) || '' );
+				} )
+				.catch( function ( err ) {
+					setBusy( false );
+					setMessage( '' );
+					if ( err && err.code === 'wpxa_teaser_already_posted' ) {
+						if (
+							window.confirm(
+								i18n.teaserConfirm ||
+									'A teaser was already posted for this post. Post another teaser?'
+							)
+						) {
+							postTeaser( true );
+							return;
+						}
+					}
+					var msg =
+						( err && err.message ) ||
+						( err && err.data && err.data.detail ) ||
+						i18n.error ||
+						'Request failed.';
+					setError( msg );
+				} );
+		}
+
+		function renderFreeTeaser() {
+			return el(
+				Fragment,
+				null,
+				el( 'p', { className: 'description' }, i18n.teaserDraftFirst || '' ),
+				el( TextareaControl, {
+					label: i18n.teaserText || 'Teaser text',
+					value: text,
+					onChange: setText,
+					rows: 6,
+				} ),
+				el(
+					'p',
+					{
+						className: 'wpxa-teaser-counter' + ( over ? ' is-over' : '' ),
+						'aria-live': 'polite',
+					},
+					el( 'span', { className: 'wpxa-teaser-count' }, String( count ) ),
+					' / ' + maxLength + ' ',
+					i18n.teaserCounter || 'characters (URLs count as 23)'
+				),
+				featuredMedia
+					? el( CheckboxControl, {
+							label: i18n.attachImage || 'Attach featured image',
+							checked: attachImage,
+							onChange: setAttachImage,
+					  } )
+					: null,
+				el(
+					'p',
+					{ className: 'wpxa-status-line' },
+					el( 'strong', null, ( i18n.teaserStatus || 'Teaser status' ) + ': ' ),
+					teaserPostId
+						? i18n.teaserPosted || 'Posted'
+						: i18n.teaserNotPosted || 'Not posted'
+				),
+				teaserUrl && isSafeXUrl( teaserUrl )
+					? el(
+							'p',
+							null,
+							el(
+								'a',
+								{ href: teaserUrl, target: '_blank', rel: 'noopener noreferrer' },
+								i18n.viewTeaser || 'View teaser on X'
+							)
+					  )
+					: null,
+				teaserPostId
+					? el( 'p', { className: 'description' }, i18n.teaserRepostNote || '' )
+					: null,
+				error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
+				message && ! error
+					? el( Notice, { status: 'success', isDismissible: false }, message )
+					: null,
+				el(
+					'div',
+					{ className: 'wpxa-editor-actions' },
+					el(
+						Button,
+						{
+							isPrimary: true,
+							isBusy: busy,
+							disabled: busy || over,
+							onClick: function () {
+								postTeaser( false );
+							},
+						},
+						i18n.postTeaser || 'Post teaser to X'
+					),
+					el(
+						Button,
+						{
+							isSecondary: true,
+							href: webIntentUrl( text ),
+							target: '_blank',
+							rel: 'noopener noreferrer',
+						},
+						i18n.openInX || 'Open in X'
+					),
+					busy ? el( Spinner, null ) : null
+				)
+			);
+		}
+
+		return el(
+			PanelBody,
+			{
+				title: panelTitle( 'teaser', i18n.companionTeaser || 'Companion Teaser' ),
+				initialOpen: false,
+				className: 'wpxa-companion-teaser',
+			},
+			Slot
+				? el( Slot, { name: 'wpxa.editor.teaser' }, function ( fills ) {
+						if ( fills && fills.length ) {
+							return fills;
+						}
+						return renderFreeTeaser();
+				  } )
+				: renderFreeTeaser()
+		);
+	}
+
 	function ArticlesPanel() {
 		var postId = useSelect( function ( selectStore ) {
 			return selectStore( 'core/editor' ).getCurrentPostId();
@@ -178,7 +422,6 @@
 		var warningState = useState( '' );
 		var warning = warningState[ 0 ];
 		var setWarning = warningState[ 1 ];
-
 		useEffect(
 			function () {
 				setStatus( metaStatus );
@@ -374,14 +617,21 @@
 			( coverExpected && ! coverAttached && status === 'draft_created' ) ||
 			( notices && notices.length > 0 );
 
-		return el(
-			PluginDocumentSettingPanel,
-			{
-				name: 'wpxa-articles',
-				title: panelTitle( 'articles', i18n.panelTitle || 'X Articles Publisher' ),
-				className: 'wpxa-editor-panel',
-			},
+		var effectiveMode = mode || defaultMode || 'manual';
+		var primaryIsPublish = effectiveMode === 'publish';
+		var hasDraft = !! articleId && status === 'draft_created';
+
+		var children = [];
+
+		if ( Slot ) {
+			children.push(
+				el( Slot, { name: 'wpxa.editor.accountPicker', key: 'account-slot' } )
+			);
+		}
+
+		children.push(
 			el( SelectControl, {
+				key: 'mode',
 				label: i18n.mode || 'Mode',
 				value: mode,
 				options: [
@@ -398,6 +648,7 @@
 				},
 			} ),
 			el( TextControl, {
+				key: 'title',
 				label: i18n.customTitle || 'Custom X title',
 				value: title,
 				onChange: function ( value ) {
@@ -406,47 +657,72 @@
 			} ),
 			el(
 				'p',
-				{ className: 'wpxa-status-line' },
+				{ key: 'status', className: 'wpxa-status-line' },
 				el( 'strong', null, ( i18n.status || 'Status' ) + ': ' ),
 				el(
 					'span',
 					{ className: 'wpxa-status-badge wpxa-status-badge--' + ( status || 'none' ) },
 					statusLabel( status )
 				)
-			),
-			status === 'published'
-				? el( 'p', { className: 'description' }, i18n.noSync || '' )
-				: null,
-			articleUrl && isSafeXUrl( articleUrl )
-				? el(
-						'p',
-						null,
-						el(
-							'a',
-							{ href: articleUrl, target: '_blank', rel: 'noopener noreferrer' },
-							i18n.viewOnX || 'View on X'
-						)
-				  )
-				: null,
-			error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
-			// Single warning notice: coverMissing/draftWithNotices + stored notices.
-			// Do not also render the REST success message (e.g. "without cover image")
-			// — that duplicated the same warning in the sidebar.
-			showCoverWarning || warning
-				? el(
-						Notice,
-						{ status: 'warning', isDismissible: false, className: 'wpxa-cover-warning' },
-						warning ||
-							i18n.coverMissing ||
-							'X draft created (without cover image). The featured image could not be uploaded to X.'
-				  )
-				: null,
-			message && ! error && ! showCoverWarning && ! warning
-				? el( Notice, { status: 'success', isDismissible: false }, message )
-				: null,
+			)
+		);
+
+		if ( status === 'published' ) {
+			children.push(
+				el( 'p', { key: 'nosync', className: 'description' }, i18n.noSync || '' )
+			);
+		}
+
+		if ( articleUrl && isSafeXUrl( articleUrl ) ) {
+			children.push(
+				el(
+					'p',
+					{ key: 'open-x' },
+					el(
+						'a',
+						{ href: articleUrl, target: '_blank', rel: 'noopener noreferrer' },
+						i18n.openOnX || i18n.viewOnX || 'Open on X'
+					)
+				)
+			);
+		}
+
+		if ( error ) {
+			children.push(
+				el( Notice, { key: 'error', status: 'error', isDismissible: false }, error )
+			);
+		}
+
+		// Single warning notice: coverMissing/draftWithNotices + stored notices.
+		// Do not also render the REST success message (e.g. "without cover image")
+		// — that duplicated the same warning in the sidebar.
+		if ( showCoverWarning || warning ) {
+			children.push(
+				el(
+					Notice,
+					{
+						key: 'warning',
+						status: 'warning',
+						isDismissible: false,
+						className: 'wpxa-cover-warning',
+					},
+					warning ||
+						i18n.coverMissing ||
+						'X draft created (without cover image). The featured image could not be uploaded to X.'
+				)
+			);
+		}
+
+		if ( message && ! error && ! showCoverWarning && ! warning ) {
+			children.push(
+				el( Notice, { key: 'message', status: 'success', isDismissible: false }, message )
+			);
+		}
+
+		children.push(
 			el(
 				'div',
-				{ className: 'wpxa-editor-actions' },
+				{ key: 'primary', className: 'wpxa-editor-actions wpxa-editor-actions--primary' },
 				el(
 					Button,
 					{
@@ -454,23 +730,32 @@
 						isBusy: busy,
 						disabled: busy,
 						onClick: function () {
-							runAction( 'publish' );
+							runAction( primaryIsPublish ? 'publish' : 'draft' );
 						},
 					},
-					i18n.publishNow || 'Publish to X Articles now'
+					primaryIsPublish
+						? i18n.publishNow || 'Publish to X Articles'
+						: i18n.createDraft || 'Create X Draft'
 				),
+				busy ? el( Spinner, null ) : null
+			),
+			el(
+				'div',
+				{ key: 'secondary', className: 'wpxa-editor-actions wpxa-editor-actions--secondary' },
 				el(
 					Button,
 					{
 						isSecondary: true,
 						disabled: busy,
 						onClick: function () {
-							runAction( 'draft' );
+							runAction( primaryIsPublish ? 'draft' : 'publish' );
 						},
 					},
-					i18n.createDraft || 'Create X Draft'
+					primaryIsPublish
+						? i18n.createDraft || 'Create X Draft'
+						: i18n.publishNow || 'Publish to X Articles'
 				),
-				articleId && status === 'draft_created'
+				hasDraft
 					? el(
 							Button,
 							{
@@ -480,14 +765,27 @@
 									runAction( 'publish-draft' );
 								},
 							},
-							i18n.publishDraft || 'Publish existing X draft'
+							i18n.publishDraft || 'Publish draft'
 					  )
 					: null,
-				articleId && status === 'draft_created'
+				articleUrl && isSafeXUrl( articleUrl )
+					? el(
+							Button,
+							{
+								isTertiary: true,
+								href: articleUrl,
+								target: '_blank',
+								rel: 'noopener noreferrer',
+							},
+							i18n.openOnX || 'Open on X'
+					  )
+					: null,
+				hasDraft
 					? el(
 							Button,
 							{
 								isSecondary: true,
+								isSmall: true,
 								disabled: busy,
 								onClick: function () {
 									runAction( 'draft', { force: true } );
@@ -495,248 +793,56 @@
 							},
 							i18n.resetDraft || 'Reset & create new X draft'
 					  )
-					: null,
-				busy ? el( Spinner, null ) : null
+					: null
 			)
 		);
-	}
 
-	function TeaserPanel() {
-		var postId = useSelect( function ( selectStore ) {
-			return selectStore( 'core/editor' ).getCurrentPostId();
-		}, [] );
-
-		var meta = useSelect( function ( selectStore ) {
-			return selectStore( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
-		}, [] );
-
-		var featuredMedia = useSelect( function ( selectStore ) {
-			return selectStore( 'core/editor' ).getEditedPostAttribute( 'featured_media' ) || 0;
-		}, [] );
-
-		var metaTeaserPostId = typeof meta._wpxa_teaser_post_id === 'string' ? meta._wpxa_teaser_post_id : '';
-		var metaTeaserUrl = typeof meta._wpxa_teaser_url === 'string' ? meta._wpxa_teaser_url : '';
-
-		var teaserPostIdState = useState( metaTeaserPostId );
-		var teaserPostId = teaserPostIdState[ 0 ];
-		var setTeaserPostId = teaserPostIdState[ 1 ];
-		var teaserUrlState = useState( metaTeaserUrl );
-		var teaserUrl = teaserUrlState[ 0 ];
-		var setTeaserUrl = teaserUrlState[ 1 ];
-
-		var textState = useState( '' );
-		var text = textState[ 0 ];
-		var setText = textState[ 1 ];
-		var loadedState = useState( false );
-		var loaded = loadedState[ 0 ];
-		var setLoaded = loadedState[ 1 ];
-		var attachState = useState( false );
-		var attachImage = attachState[ 0 ];
-		var setAttachImage = attachState[ 1 ];
-		var busyState = useState( false );
-		var busy = busyState[ 0 ];
-		var setBusy = busyState[ 1 ];
-		var messageState = useState( '' );
-		var message = messageState[ 0 ];
-		var setMessage = messageState[ 1 ];
-		var errorState = useState( '' );
-		var error = errorState[ 0 ];
-		var setError = errorState[ 1 ];
-
-		useEffect(
-			function () {
-				setTeaserPostId( metaTeaserPostId );
-				setTeaserUrl( metaTeaserUrl );
-			},
-			[ metaTeaserPostId, metaTeaserUrl ]
-		);
-
-		useEffect(
-			function () {
-				if ( ! postId || loaded ) {
-					return;
-				}
-				apiFetch( {
-					path: '/' + restNamespace + '/posts/' + postId + '/teaser',
-					method: 'GET',
+		if ( panelEnabled( 'teaser' ) ) {
+			children.push(
+				el( CompanionTeaserSection, {
+					key: 'teaser',
+					postId: postId,
+					featuredMedia: featuredMedia,
 				} )
-					.then( function ( result ) {
-						setLoaded( true );
-						if ( result && typeof result.text === 'string' ) {
-							setText( result.text );
-						}
-						if ( result && result.teaser_post_id ) {
-							setTeaserPostId( result.teaser_post_id );
-							setTeaserUrl( result.teaser_url || '' );
-						}
-					} )
-					.catch( function () {
-						setLoaded( true );
-					} );
-			},
-			[ postId, loaded ]
-		);
+			);
+		}
 
-		var count = weightedLength( text );
-		var over = count > maxLength;
-
-		function postTeaser( confirm ) {
-			if ( ! postId || busy ) {
-				return;
-			}
-			if ( over ) {
-				setError( i18n.teaserTooLong || 'Teaser exceeds the 280 character weighted limit.' );
-				return;
-			}
-			if ( teaserPostId && ! confirm ) {
-				if (
-					! window.confirm(
-						i18n.teaserConfirm ||
-							'A teaser was already posted for this post. Post another teaser?'
+		if ( ! isProActive ) {
+			children.push(
+				el(
+					'p',
+					{ key: 'upsell', className: 'wpxa-editor-upsell description' },
+					el(
+						'a',
+						{
+							href: pricingUrl,
+							target: '_blank',
+							rel: 'noopener noreferrer',
+						},
+						i18n.proUpsell ||
+							'Want auto-publish, multi-account routing, or bulk backfill? See Pro'
 					)
-				) {
-					return;
-				}
-				confirm = true;
-			}
-
-			setBusy( true );
-			setMessage( i18n.working || 'Working…' );
-			setError( '' );
-
-			apiFetch( {
-				path: '/' + restNamespace + '/posts/' + postId + '/teaser',
-				method: 'POST',
-				data: {
-					text: text,
-					attach_image: !! attachImage,
-					confirm: !! confirm,
-				},
-			} )
-				.then( function ( result ) {
-					setBusy( false );
-					setMessage( ( result && result.message ) || '' );
-					setTeaserPostId( ( result && result.teaser_post_id ) || '' );
-					setTeaserUrl( ( result && result.teaser_url ) || '' );
-				} )
-				.catch( function ( err ) {
-					setBusy( false );
-					setMessage( '' );
-					if ( err && err.code === 'wpxa_teaser_already_posted' ) {
-						if (
-							window.confirm(
-								i18n.teaserConfirm ||
-									'A teaser was already posted for this post. Post another teaser?'
-							)
-						) {
-							postTeaser( true );
-							return;
-						}
-					}
-					var msg =
-						( err && err.message ) ||
-						( err && err.data && err.data.detail ) ||
-						i18n.error ||
-						'Request failed.';
-					setError( msg );
-				} );
+				)
+			);
 		}
 
 		return el(
 			PluginDocumentSettingPanel,
 			{
-				name: 'wpxa-teaser',
-				title: panelTitle( 'teaser', i18n.teaserPanelTitle || 'X Teaser' ),
-				className: 'wpxa-editor-panel wpxa-teaser-panel',
+				name: 'wpxa-articles',
+				title: panelTitle( 'articles', i18n.panelTitle || 'X Articles' ),
+				className: 'wpxa-editor-panel',
 			},
-			el( 'p', { className: 'description' }, i18n.teaserDraftFirst || '' ),
-			el( TextareaControl, {
-				label: i18n.teaserText || 'Teaser text',
-				value: text,
-				onChange: setText,
-				rows: 6,
-			} ),
-			el(
-				'p',
-				{
-					className: 'wpxa-teaser-counter' + ( over ? ' is-over' : '' ),
-					'aria-live': 'polite',
-				},
-				el( 'span', { className: 'wpxa-teaser-count' }, String( count ) ),
-				' / ' + maxLength + ' ',
-				i18n.teaserCounter || 'characters (URLs count as 23)'
-			),
-			featuredMedia
-				? el( CheckboxControl, {
-						label: i18n.attachImage || 'Attach featured image',
-						checked: attachImage,
-						onChange: setAttachImage,
-				  } )
-				: null,
-			el(
-				'p',
-				{ className: 'wpxa-status-line' },
-				el( 'strong', null, ( i18n.teaserStatus || 'Teaser status' ) + ': ' ),
-				teaserPostId
-					? i18n.teaserPosted || 'Posted'
-					: i18n.teaserNotPosted || 'Not posted'
-			),
-			teaserUrl && isSafeXUrl( teaserUrl )
-				? el(
-						'p',
-						null,
-						el(
-							'a',
-							{ href: teaserUrl, target: '_blank', rel: 'noopener noreferrer' },
-							i18n.viewTeaser || 'View teaser on X'
-						)
-				  )
-				: null,
-			teaserPostId
-				? el( 'p', { className: 'description' }, i18n.teaserRepostNote || '' )
-				: null,
-			error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
-			message && ! error ? el( Notice, { status: 'success', isDismissible: false }, message ) : null,
-			el(
-				'div',
-				{ className: 'wpxa-editor-actions' },
-				el(
-					Button,
-					{
-						isPrimary: true,
-						isBusy: busy,
-						disabled: busy || over,
-						onClick: function () {
-							postTeaser( false );
-						},
-					},
-					i18n.postTeaser || 'Post teaser to X'
-				),
-				el(
-					Button,
-					{
-						isSecondary: true,
-						href: webIntentUrl( text ),
-						target: '_blank',
-						rel: 'noopener noreferrer',
-					},
-					i18n.openInX || 'Open in X'
-				),
-				busy ? el( Spinner, null ) : null
-			)
+			children
 		);
 	}
 
 	registerPlugin( 'wpxa-articles', {
 		render: function () {
-			var children = [];
-			if ( panelEnabled( 'articles' ) ) {
-				children.push( el( ArticlesPanel, { key: 'articles' } ) );
+			if ( ! panelEnabled( 'articles' ) ) {
+				return null;
 			}
-			if ( panelEnabled( 'teaser' ) ) {
-				children.push( el( TeaserPanel, { key: 'teaser' } ) );
-			}
-			return el( Fragment, null, children );
+			return el( ArticlesPanel, null );
 		},
 		icon: 'share',
 	} );

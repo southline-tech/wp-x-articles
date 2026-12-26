@@ -7,7 +7,7 @@
   "features": {
     "networking": false
   },
-  "landingPage": "/wp-admin/options-general.php?page=wpxa-settings",
+  "landingPage": "/wp-admin/admin.php?page=wpxa-settings",
   "login": true,
   "steps": [
     {

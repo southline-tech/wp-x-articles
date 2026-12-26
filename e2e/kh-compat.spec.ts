@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loginAdmin } from './helpers/auth';
 import { getMockRequests, injectTokens, resetMock, setMockConfig } from './helpers/mock-x';
-import { createPost, updatePost, wpxaAction } from './helpers/posts';
+import { createPost, saveSettings, updatePost, wpxaAction } from './helpers/posts';
 
 type SeedUrls = {
 	hasKh?: string;
@@ -28,15 +28,17 @@ test.describe( 'KH Author Suite compatibility', () => {
 		await resetMock( page );
 
 		// Ensure kh_short_story is enabled for publishing.
-		const settingsPage = await page.goto( '/wp-admin/options-general.php?page=wpxa-settings', {
-			waitUntil: 'domcontentloaded',
-		} );
+		const settingsPage = await page.goto(
+			'/wp-admin/admin.php?page=wpxa-settings&tab=publishing',
+			{
+				waitUntil: 'domcontentloaded',
+			}
+		);
 		expect( settingsPage?.ok() ).toBeTruthy();
 		const khBox = page.locator( 'input[name="wpxa_settings[post_types][]"][value="kh_short_story"]' );
 		if ( await khBox.count() ) {
 			await khBox.check();
-			await page.getByRole( 'button', { name: 'Save settings' } ).click();
-			await page.waitForSelector( '.notice-success, .updated', { timeout: 15_000 } );
+			await saveSettings( page );
 		}
 		await resetMock( page );
 	} );
@@ -104,12 +106,11 @@ test.describe( 'KH Author Suite compatibility', () => {
 		await resetMock( page );
 
 		// With default_mode=publish and per-post inherit, TOC parents are skipped by default.
-		await page.goto( '/wp-admin/options-general.php?page=wpxa-settings', {
+		await page.goto( '/wp-admin/admin.php?page=wpxa-settings&tab=publishing', {
 			waitUntil: 'domcontentloaded',
 		} );
 		await page.selectOption( '#wpxa_default_mode', 'publish' );
-		await page.getByRole( 'button', { name: 'Save settings' } ).click();
-		await page.waitForSelector( '.notice-success, .updated', { timeout: 15_000 } );
+		await saveSettings( page );
 
 		await resetMock( page );
 		await updatePost( page, tocId, {
@@ -123,16 +124,15 @@ test.describe( 'KH Author Suite compatibility', () => {
 		const tocStatus = await wpxaAction( page, tocId, 'status' );
 		expect( tocStatus.data.status ).toBe( 'skipped' );
 
-		// Settings page exposes KH TOC opt-in checkbox.
-		await page.goto( '/wp-admin/options-general.php?page=wpxa-settings' );
+		// Settings page exposes KH TOC opt-in checkbox when KH Author Suite is active.
+		await page.goto( '/wp-admin/admin.php?page=wpxa-settings&tab=publishing' );
 		await expect(
 			page.locator( 'input[name="wpxa_settings[kh_publish_toc_parents]"]' )
 		).toBeVisible();
 
 		// Restore safer default for later tests.
 		await page.selectOption( '#wpxa_default_mode', 'manual' );
-		await page.getByRole( 'button', { name: 'Save settings' } ).click();
-		await page.waitForSelector( '.notice-success, .updated', { timeout: 15_000 } );
+		await saveSettings( page );
 	} );
 
 	test( 'mock can simulate 429 Retry-After without live network', async ( { page } ) => {

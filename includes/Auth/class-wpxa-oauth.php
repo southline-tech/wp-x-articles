@@ -310,7 +310,7 @@ final class OAuth {
 			if ( '' === $tokens['refresh_token'] ) {
 				$this->tokens->clear();
 				$this->queue_token_expired_notice(
-					__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under Settings → X Articles Publisher.', 'x-articles-publisher' )
+					__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under X Articles.', 'x-articles-publisher' )
 				);
 				return new \WP_Error( 'wpxa_refresh_missing', __( 'Refresh token missing. Please reconnect.', 'x-articles-publisher' ) );
 			}
@@ -326,7 +326,7 @@ final class OAuth {
 				if ( $this->is_refresh_token_rejected( $result ) ) {
 					$this->tokens->clear();
 					$this->queue_token_expired_notice(
-						__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under Settings → X Articles Publisher.', 'x-articles-publisher' )
+						__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under X Articles.', 'x-articles-publisher' )
 					);
 				}
 				return $result;
@@ -425,7 +425,7 @@ final class OAuth {
 		}
 
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( ! $screen || 'settings_page_wpxa-settings' !== $screen->id ) {
+		if ( ! $screen || 'toplevel_page_wpxa-settings' !== $screen->id ) {
 			return;
 		}
 
@@ -554,15 +554,13 @@ final class OAuth {
 	 * @param string $detail Optional detail.
 	 */
 	private function redirect_settings( string $status, string $detail = '' ): void {
-		$url = add_query_arg(
+		$url = Settings::settings_url(
 			array_filter(
 				array(
-					'page'        => 'wpxa-settings',
 					'wpxa_status' => $status,
 					'wpxa_detail' => $detail,
 				)
-			),
-			admin_url( 'options-general.php' )
+			)
 		);
 		wp_safe_redirect( $url );
 		exit;
