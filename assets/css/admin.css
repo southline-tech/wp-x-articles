@@ -28,6 +28,18 @@
 	margin-right: 0.5em;
 }
 
+.wpxa-settings .submit .spinner,
+.wpxa-settings .wpxa-actions .spinner {
+	float: none;
+	margin: 0 0 0 8px;
+	vertical-align: middle;
+}
+
+.wpxa-settings .wpxa-actions a.button[aria-busy="true"] {
+	pointer-events: none;
+	opacity: 0.7;
+}
+
 .wpxa-settings .wpxa-upsell-note {
 	margin: 0.5em 0 1em;
 }

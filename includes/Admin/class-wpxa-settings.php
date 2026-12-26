@@ -274,7 +274,7 @@ final class Settings {
 	}
 
 	/**
-	 * Enqueue admin CSS on the settings page.
+	 * Enqueue admin CSS/JS on the settings page.
 	 *
 	 * @param string $hook Current admin hook.
 	 */
@@ -288,6 +288,24 @@ final class Settings {
 			WPXA_URL . 'assets/css/admin.css',
 			array(),
 			WPXA_VERSION
+		);
+
+		wp_enqueue_script(
+			'wpxa-admin-settings',
+			WPXA_URL . 'assets/js/admin-settings.js',
+			array(),
+			WPXA_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'wpxa-admin-settings',
+			'wpxaAdminSettings',
+			array(
+				'i18n' => array(
+					'saving' => __( 'Saving…', 'x-articles-publisher' ),
+				),
+			)
 		);
 	}
 
@@ -584,7 +602,17 @@ final class Settings {
 					 */
 					do_action( 'wpxa_render_settings_tab', $active, $tabs );
 					?>
-					<?php submit_button( __( 'Save settings', 'x-articles-publisher' ) ); ?>
+					<p class="submit">
+						<?php
+						submit_button(
+							__( 'Save settings', 'x-articles-publisher' ),
+							'primary',
+							'submit',
+							false
+						);
+						?>
+						<span class="spinner" aria-hidden="true"></span>
+					</p>
 				</form>
 			<?php else : ?>
 				<div class="wpxa-settings-panel is-active" data-wpxa-tab="<?php echo esc_attr( $active ); ?>">
