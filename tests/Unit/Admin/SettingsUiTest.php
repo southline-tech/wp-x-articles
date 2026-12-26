@@ -269,6 +269,65 @@ final class SettingsUiTest extends TestCase {
 		$this->assertStringContainsString( 'https://xarticles.pub/docs/x-developer-app', $html );
 	}
 
+	public function test_enqueue_assets_loads_admin_script_with_saving_i18n(): void {
+		/** @var array<int,array<int,mixed>> $styles */
+		$styles = array();
+		/** @var array<int,array<int,mixed>> $scripts */
+		$scripts = array();
+		/** @var array<int,array{0:string,1:string,2:mixed}> $localized */
+		$localized = array();
+
+		Functions\when( 'wp_enqueue_style' )->alias(
+			static function ( ...$args ) use ( &$styles ) {
+				$styles[] = $args;
+			}
+		);
+		Functions\when( 'wp_enqueue_script' )->alias(
+			static function ( ...$args ) use ( &$scripts ) {
+				$scripts[] = $args;
+			}
+		);
+		Functions\when( 'wp_localize_script' )->alias(
+			static function ( ...$args ) use ( &$localized ) {
+				$localized[] = $args;
+			}
+		);
+
+		$settings = $this->settings();
+		$settings->enqueue_assets( 'index.php' );
+		$this->assertSame( array(), $styles );
+		$this->assertSame( array(), $scripts );
+
+		$settings->enqueue_assets( 'toplevel_page_' . Settings::PAGE );
+
+		$this->assertCount( 1, $styles );
+		$this->assertSame( 'wpxa-admin', $styles[0][0] );
+
+		$this->assertCount( 1, $scripts );
+		$this->assertSame( 'wpxa-admin-settings', $scripts[0][0] );
+		$this->assertStringContainsString( 'assets/js/admin-settings.js', (string) $scripts[0][1] );
+		$this->assertTrue( (bool) $scripts[0][4] );
+
+		$this->assertCount( 1, $localized );
+		$this->assertSame( 'wpxa-admin-settings', $localized[0][0] );
+		$this->assertSame( 'wpxaAdminSettings', $localized[0][1] );
+		$this->assertIsArray( $localized[0][2] );
+		$this->assertSame( 'Saving…', $localized[0][2]['i18n']['saving'] );
+	}
+
+	public function test_save_settings_markup_includes_spinner_beside_submit(): void {
+		$path = WPXA_DIR . 'includes/Admin/class-wpxa-settings.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringContainsString( 'class="wpxa-settings-form"', $src );
+		$this->assertStringContainsString( 'class="submit"', $src );
+		$this->assertStringContainsString( '<span class="spinner" aria-hidden="true"></span>', $src );
+		$this->assertMatchesRegularExpression(
+			"/submit_button\s*\(\s*__\(\s*'Save settings',\s*'x-articles-publisher'\s*\)\s*,\s*'primary'\s*,\s*'submit'\s*,\s*false\s*\)/",
+			$src
+		);
+	}
+
 	/**
 	 * Capture Connection tab credential panel HTML.
 	 */
