@@ -29,6 +29,7 @@
 }
 
 .wpxa-settings .submit .spinner,
+.wpxa-settings .submit .spinner.wpxa-save-spinner,
 .wpxa-settings .wpxa-actions .spinner {
 	float: none;
 	margin: 0 0 0 8px;

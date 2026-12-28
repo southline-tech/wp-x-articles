@@ -16,7 +16,7 @@ use WPXA\Tests\Unit\TestCase;
  */
 final class AdminSettingsJsTest extends TestCase {
 
-	private function admin_source(): string {
+	private function admin_settings_source(): string {
 		$path = WPXA_DIR . 'assets/js/admin-settings.js';
 		$this->assertFileExists( $path );
 		$src = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
@@ -24,19 +24,20 @@ final class AdminSettingsJsTest extends TestCase {
 		return $src;
 	}
 
-	public function test_save_submit_sets_saving_label_spinner_and_aria_busy(): void {
-		$src = $this->admin_source();
+	public function test_save_loading_state_disables_submit_and_shows_spinner(): void {
+		$src = $this->admin_settings_source();
 
 		$this->assertStringContainsString( "form.wpxa-settings-form", $src );
-		$this->assertStringContainsString( "aria-busy", $src );
-		$this->assertStringContainsString( "is-active", $src );
-		$this->assertStringContainsString( 'Saving…', $src );
+		$this->assertStringContainsString( 'aria-busy', $src );
+		$this->assertStringContainsString( 'wpxa-save-spinner', $src );
+		$this->assertStringContainsString( 'is-active', $src );
 		$this->assertStringContainsString( 'wpxaAdminSettings', $src );
-		$this->assertStringContainsString( 'i18n.saving', $src );
+		$this->assertStringContainsString( 'Saving\\u2026', $src );
+		$this->assertStringContainsString( 'ensureSubmitPayload', $src );
 	}
 
 	public function test_submit_disable_deferred_to_preserve_post_name_value(): void {
-		$src = $this->admin_source();
+		$src = $this->admin_settings_source();
 
 		// Must not disable synchronously inside the submit handler (would drop
 		// name="submit" from the POST body in many browsers).
@@ -49,17 +50,23 @@ final class AdminSettingsJsTest extends TestCase {
 	}
 
 	public function test_blocks_double_submit_when_already_busy(): void {
-		$src = $this->admin_source();
+		$src = $this->admin_settings_source();
 
 		$this->assertStringContainsString( 'event.preventDefault()', $src );
 		$this->assertStringContainsString( "getAttribute( 'aria-busy' ) === 'true'", $src );
 	}
 
 	public function test_action_links_get_busy_state_without_renaming(): void {
-		$src = $this->admin_source();
+		$src = $this->admin_settings_source();
 
 		$this->assertStringContainsString( '.wpxa-actions', $src );
 		$this->assertStringContainsString( 'markActionLinkBusy', $src );
-		$this->assertStringContainsString( "markActionLinkBusy( link, '' )", $src );
+		$this->assertStringContainsString( 'markActionLinkBusy( link )', $src );
+	}
+
+	public function test_script_has_no_inline_html_script_tags(): void {
+		$src = $this->admin_settings_source();
+		$this->assertStringNotContainsString( '<script', $src );
+		$this->assertStringNotContainsString( '</script>', $src );
 	}
 }

@@ -611,7 +611,7 @@ final class Settings {
 							false
 						);
 						?>
-						<span class="spinner" aria-hidden="true"></span>
+						<span class="spinner wpxa-save-spinner" aria-hidden="true"></span>
 					</p>
 				</form>
 			<?php else : ?>
