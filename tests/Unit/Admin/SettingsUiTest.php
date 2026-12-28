@@ -270,6 +270,8 @@ final class SettingsUiTest extends TestCase {
 			}
 		);
 
+		// v1.1.3 top-level menu → hook_suffix is toplevel_page_wpxa-settings.
+		$this->assertSame( 'wpxa-settings', Settings::PAGE );
 		$this->settings()->enqueue_assets( 'toplevel_page_' . Settings::PAGE );
 
 		$this->assertNotEmpty( $styles );
@@ -290,6 +292,12 @@ final class SettingsUiTest extends TestCase {
 		$scripts   = array();
 		$localized = array();
 		$this->settings()->enqueue_assets( 'index.php' );
+		$this->assertSame( array(), $styles );
+		$this->assertSame( array(), $scripts );
+		$this->assertSame( array(), $localized );
+
+		// Legacy Settings → options-general.php hook must not enqueue.
+		$this->settings()->enqueue_assets( 'settings_page_' . Settings::PAGE );
 		$this->assertSame( array(), $styles );
 		$this->assertSame( array(), $scripts );
 		$this->assertSame( array(), $localized );
@@ -316,6 +324,20 @@ final class SettingsUiTest extends TestCase {
 
 		$this->assertStringNotContainsString( 'https://xarticles.pub/?managed=1#pricing', $html );
 		$this->assertStringContainsString( 'https://xarticles.pub/docs/x-developer-app', $html );
+	}
+
+	public function test_save_settings_markup_includes_spinner_beside_submit(): void {
+		$path = WPXA_DIR . 'includes/Admin/class-wpxa-settings.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringContainsString( 'class="wpxa-settings-form"', $src );
+		$this->assertStringContainsString( 'class="submit"', $src );
+		$this->assertStringContainsString( '<span class="spinner wpxa-save-spinner" aria-hidden="true"></span>', $src );
+		$this->assertMatchesRegularExpression(
+			"/submit_button\s*\(\s*__\(\s*'Save settings',\s*'x-articles-publisher'\s*\)\s*,\s*'primary'\s*,\s*'submit'\s*,\s*false\s*\)/",
+			$src
+		);
+		$this->assertStringContainsString( "'toplevel_page_' . self::PAGE", $src );
 	}
 
 	/**
