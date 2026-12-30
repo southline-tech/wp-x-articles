@@ -20,9 +20,6 @@ final class LegacyFreeTakeoverTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		if ( ! defined( 'WEEK_IN_SECONDS' ) ) {
-			define( 'WEEK_IN_SECONDS', 604800 );
-		}
 		require_once WPXA_DIR . 'includes/class-wpxa-compat.php';
 	}
 
@@ -35,6 +32,36 @@ final class LegacyFreeTakeoverTest extends TestCase {
 			$basenames
 		);
 		$this->assertNotContains( 'x-articles-publisher-pro/x-articles-publisher-pro.php', $basenames );
+	}
+
+	public function test_bundled_pro_core_detected_by_pro_directory_path(): void {
+		$this->assertTrue(
+			wpxa_is_bundled_pro_core( '/var/www/wp-content/plugins/x-articles-publisher-pro/core/x-articles-publisher.php' )
+		);
+		$this->assertFalse(
+			wpxa_is_bundled_pro_core( '/var/www/wp-content/plugins/radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' )
+		);
+		$this->assertFalse(
+			wpxa_is_bundled_pro_core( (string) WPXA_FILE )
+		);
+	}
+
+	public function test_compat_source_documents_pro_plugin_name_strip_contract(): void {
+		$path = WPXA_DIR . 'includes/class-wpxa-compat.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringContainsString( 'strips the WordPress `Plugin Name:` header', $src );
+		$this->assertStringContainsString( '/x-articles-publisher-pro/', $src );
+		$this->assertStringNotContainsString( 'set_error_handler', $src );
+	}
+
+	public function test_main_file_has_no_error_handler(): void {
+		$path = WPXA_DIR . 'radiancelux-article-publisher-for-x.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringNotContainsString( 'set_error_handler', $src );
+		$this->assertStringNotContainsString( 'wpxa_begin_legacy_redefine_suppression', $src );
+		$this->assertStringContainsString( 'wpxa_is_bundled_pro_core', $src );
 	}
 
 	/**
@@ -71,6 +98,7 @@ final class LegacyFreeTakeoverTest extends TestCase {
 	 */
 	public function test_deactivate_legacy_free_never_targets_pro(): void {
 		$deactivated = array();
+		Functions\when( 'is_admin' )->justReturn( true );
 		Functions\when( 'get_option' )->alias(
 			static function ( $key, $default = false ) {
 				if ( 'active_plugins' === $key ) {
@@ -92,7 +120,6 @@ final class LegacyFreeTakeoverTest extends TestCase {
 				}
 			}
 		);
-		Functions\when( 'set_transient' )->justReturn( true );
 
 		$result = wpxa_deactivate_legacy_free_plugins();
 
@@ -104,6 +131,17 @@ final class LegacyFreeTakeoverTest extends TestCase {
 			$result
 		);
 		$this->assertSame( $result, $deactivated );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_deactivate_legacy_skips_front_end_without_loading_plugin_php(): void {
+		Functions\when( 'is_admin' )->justReturn( false );
+		// deactivate_plugins is not defined in unit tests; front-end must no-op.
+		$result = wpxa_deactivate_legacy_free_plugins();
+		$this->assertSame( array(), $result );
 	}
 
 	public function test_boot_is_idempotent(): void {
@@ -134,5 +172,19 @@ final class LegacyFreeTakeoverTest extends TestCase {
 		$this->assertFalse(
 			wpxa_sibling_free_is_active( 'x-articles-publisher/x-articles-publisher.php' )
 		);
+	}
+
+	public function test_legacy_notice_copy_allows_plugins_screen_delete(): void {
+		$path = WPXA_DIR . 'includes/class-wpxa-compat.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringContainsString( 'You can delete it from the Plugins screen', $src );
+		$this->assertStringContainsString( 'your settings and X connection will be kept', $src );
+		$this->assertStringNotContainsString( 'Do not delete it from the Plugins screen', $src );
+		$this->assertStringContainsString( "'plugins' !== \$screen->id", $src );
+		$this->assertStringContainsString( 'idle because X Articles Publisher Pro is active', $src );
+		$this->assertStringContainsString( 'pre_uninstall_plugin', $src );
+		$this->assertStringContainsString( 'deleted_plugin', $src );
+		$this->assertStringContainsString( 'wpxa_legacy_uninstall_snapshot', $src );
 	}
 }

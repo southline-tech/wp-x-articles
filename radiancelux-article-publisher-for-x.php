@@ -22,20 +22,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/includes/class-wpxa-compat.php';
 
+$wpxa_is_bundled_pro_core = wpxa_is_bundled_pro_core( __FILE__ );
+
 /*
- * Standalone Pro bundles this core and deactivates Free itself. Never define
- * Free constants or boot when Pro owns the stack — Pro may still load later
- * alphabetically after radiancelux-*.
+ * Standalone Free must not boot when Pro already owns the stack. Pro may load
+ * later alphabetically; check active_plugins / WPXAP_VERSION up front.
+ *
+ * Bundled core under x-articles-publisher-pro/ must still boot — that copy is
+ * how Pro provides Free functionality (see class-wpxa-compat.php header).
  */
-if ( wpxa_pro_plugin_is_active() ) {
-	register_activation_hook(
-		__FILE__,
-		static function (): void {
-			wpxa_deactivate_legacy_free_plugins();
-		}
-	);
+if ( ! $wpxa_is_bundled_pro_core && wpxa_pro_plugin_is_active() ) {
+	wpxa_register_free_idle_under_pro_notice();
 	return;
 }
+
+// Protect shared options if an older Free uninstall.php runs while we own the stack.
+wpxa_register_legacy_uninstall_guard();
 
 $wpxa_constants_owned = ! defined( 'WPXA_VERSION' );
 
@@ -45,41 +47,32 @@ if ( $wpxa_constants_owned ) {
 	define( 'WPXA_DIR', plugin_dir_path( __FILE__ ) );
 	define( 'WPXA_URL', plugin_dir_url( __FILE__ ) );
 	define( 'WPXA_BASENAME', plugin_basename( __FILE__ ) );
-
-	// Legacy Free may still load after us and redefine without guards.
-	wpxa_begin_legacy_redefine_suppression();
 }
 
 require_once WPXA_DIR . 'includes/class-wpxa-autoloader.php';
 WPXA\Autoloader::register();
 
-/*
- * Always deactivate legacy Free from this file's activation hook. When a legacy
- * copy loaded first, its older Plugin::activate may already be in memory — the
- * procedural call still retires those installs before seeding defaults.
- */
-register_activation_hook(
-	__FILE__,
-	static function (): void {
-		wpxa_deactivate_legacy_free_plugins();
-		WPXA\Plugin::activate();
-	}
-);
-register_deactivation_hook( __FILE__, array( WPXA\Plugin::class, 'deactivate' ) );
+if ( ! $wpxa_is_bundled_pro_core ) {
+	/*
+	 * Always deactivate legacy Free from this file's activation hook. When a
+	 * legacy copy loaded first, its older Plugin::activate may already be in
+	 * memory — the procedural call still retires those installs first.
+	 */
+	register_activation_hook(
+		__FILE__,
+		static function (): void {
+			wpxa_deactivate_legacy_free_plugins();
+			WPXA\Plugin::activate();
+		}
+	);
+	register_deactivation_hook( __FILE__, array( WPXA\Plugin::class, 'deactivate' ) );
 
-/*
- * Always try to retire legacy Free copies (activation + every request) so a
- * dual-active state cannot persist across page loads.
- */
-add_action(
-	'plugins_loaded',
-	static function (): void {
-		wpxa_deactivate_legacy_free_plugins();
-	},
-	0
-);
+	// Admin only — never load wp-admin/includes/plugin.php on the front end.
+	add_action( 'admin_init', 'wpxa_deactivate_legacy_free_plugins', 1 );
 
-wpxa_register_legacy_free_admin_notice();
+	wpxa_register_legacy_free_admin_notice();
+	wpxa_register_legacy_activate_link_guards();
+}
 
 if ( $wpxa_constants_owned ) {
 	add_action(
@@ -88,16 +81,16 @@ if ( $wpxa_constants_owned ) {
 			WPXA\Plugin::instance()->boot();
 		}
 	);
-} else {
+} elseif ( ! $wpxa_is_bundled_pro_core ) {
 	/*
 	 * Another Free copy already defined WPXA_* (legacy activated first). Do not
-	 * double-boot this request; activation + plugins_loaded:0 deactivate legacy
-	 * so the next request loads only this renamed plugin.
+	 * double-boot this request; activation + admin_init deactivate legacy so
+	 * the next request loads only this renamed plugin.
 	 */
 	add_action(
 		'activated_plugin',
 		static function ( string $plugin ): void {
-			if ( 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' !== $plugin ) {
+			if ( WPXA_FREE_BASENAME !== $plugin ) {
 				return;
 			}
 			wpxa_deactivate_legacy_free_plugins();

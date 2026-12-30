@@ -2,6 +2,15 @@
 /**
  * Free rename / Pro coexistence helpers (procedural; safe before autoload).
  *
+ * Bundled Pro core detection (keep in sync with the Pro packaging step):
+ * - Pro ships this Free core under `x-articles-publisher-pro/` (typically
+ *   `core/…`) and loads it itself.
+ * - Pro’s build strips the WordPress `Plugin Name:` header from that copy so
+ *   WordPress does not list it as a second installable plugin.
+ * - This Free code treats a main file living under `/x-articles-publisher-pro/`
+ *   as the bundled copy and must still boot when Pro includes it. Standalone
+ *   Free installs (outside that directory) stay idle while Pro is active.
+ *
  * @package WPXA
  */
 
@@ -11,6 +20,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! defined( 'WPXA_PRO_BASENAME' ) ) {
 	define( 'WPXA_PRO_BASENAME', 'x-articles-publisher-pro/x-articles-publisher-pro.php' );
+}
+
+if ( ! defined( 'WPXA_FREE_BASENAME' ) ) {
+	define( 'WPXA_FREE_BASENAME', 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' );
 }
 
 if ( ! function_exists( 'wpxa_free_legacy_basenames' ) ) {
@@ -27,21 +40,21 @@ if ( ! function_exists( 'wpxa_free_legacy_basenames' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpxa_free_current_basename' ) ) {
+if ( ! function_exists( 'wpxa_is_bundled_pro_core' ) ) {
 	/**
-	 * Basename for this Free main file when available.
+	 * Whether $file is Pro’s bundled Free core (not a standalone Free install).
+	 *
+	 * @param string $file Absolute path to this main plugin file.
 	 */
-	function wpxa_free_current_basename(): string {
-		if ( defined( 'WPXA_FILE' ) ) {
-			return plugin_basename( (string) WPXA_FILE );
-		}
-		return 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php';
+	function wpxa_is_bundled_pro_core( string $file ): bool {
+		$normalized = str_replace( '\\', '/', $file );
+		return false !== strpos( $normalized, '/x-articles-publisher-pro/' );
 	}
 }
 
 if ( ! function_exists( 'wpxa_pro_plugin_is_active' ) ) {
 	/**
-	 * Whether Standalone Pro is active or has already loaded its bundled core.
+	 * Whether Standalone Pro is active or has already loaded.
 	 */
 	function wpxa_pro_plugin_is_active(): bool {
 		if ( defined( 'WPXAP_VERSION' ) ) {
@@ -72,18 +85,42 @@ if ( ! function_exists( 'wpxa_pro_plugin_is_active' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpxa_ensure_plugin_functions' ) ) {
+if ( ! function_exists( 'wpxa_installed_legacy_free_basenames' ) ) {
 	/**
-	 * Load plugin.php when deactivate_plugins() is needed outside wp-admin bootstrap.
+	 * Legacy Free basenames still present on disk (active or not).
+	 *
+	 * @return array<int,string>
 	 */
-	function wpxa_ensure_plugin_functions(): void {
-		if ( function_exists( 'deactivate_plugins' ) ) {
-			return;
+	function wpxa_installed_legacy_free_basenames(): array {
+		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
+			return array();
 		}
-		if ( ! defined( 'ABSPATH' ) ) {
-			return;
+
+		$found = array();
+		foreach ( wpxa_free_legacy_basenames() as $basename ) {
+			if ( is_readable( WP_PLUGIN_DIR . '/' . $basename ) ) {
+				$found[] = $basename;
+			}
 		}
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+		return $found;
+	}
+}
+
+if ( ! function_exists( 'wpxa_legacy_free_label' ) ) {
+	/**
+	 * Human label for a legacy Free basename.
+	 *
+	 * @param string $basename Plugin basename.
+	 */
+	function wpxa_legacy_free_label( string $basename ): string {
+		if ( 'wp-x-articles/wp-x-articles.php' === $basename ) {
+			return 'WP X Articles';
+		}
+		if ( 'x-articles-publisher/x-articles-publisher.php' === $basename ) {
+			return 'X Articles Publisher';
+		}
+		return $basename;
 	}
 }
 
@@ -91,10 +128,19 @@ if ( ! function_exists( 'wpxa_deactivate_legacy_free_plugins' ) ) {
 	/**
 	 * Deactivate prior Free installs. Never touches Pro.
 	 *
+	 * Admin / activation only — does not load wp-admin/includes/plugin.php on
+	 * ordinary front-end requests.
+	 *
 	 * @return array<int,string> Basenames that were deactivated.
 	 */
 	function wpxa_deactivate_legacy_free_plugins(): array {
-		wpxa_ensure_plugin_functions();
+		if ( ! function_exists( 'deactivate_plugins' ) ) {
+			if ( ! is_admin() ) {
+				return array();
+			}
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
 		if ( ! function_exists( 'deactivate_plugins' ) ) {
 			return array();
 		}
@@ -130,22 +176,17 @@ if ( ! function_exists( 'wpxa_deactivate_legacy_free_plugins' ) ) {
 		if ( ! empty( $found ) ) {
 			deactivate_plugins( $found, true, false );
 		}
-		if ( ! empty( $network_found ) && function_exists( 'is_plugin_active_for_network' ) ) {
+		if ( ! empty( $network_found ) ) {
 			deactivate_plugins( $network_found, true, true );
 		}
 
-		$deactivated = array_values( array_unique( array_merge( $found, $network_found ) ) );
-		if ( ! empty( $deactivated ) ) {
-			set_transient( 'wpxa_legacy_free_deactivated', $deactivated, WEEK_IN_SECONDS );
-		}
-
-		return $deactivated;
+		return array_values( array_unique( array_merge( $found, $network_found ) ) );
 	}
 }
 
 if ( ! function_exists( 'wpxa_sibling_free_is_active' ) ) {
 	/**
-	 * Whether another Free basename (renamed or legacy) is still active.
+	 * Whether another Free basename (renamed or legacy) remains active.
 	 *
 	 * Used by uninstall to avoid wiping shared options while a sibling Free remains.
 	 *
@@ -153,7 +194,7 @@ if ( ! function_exists( 'wpxa_sibling_free_is_active' ) ) {
 	 */
 	function wpxa_sibling_free_is_active( string $uninstalling = '' ): bool {
 		$candidates = array_merge(
-			array( 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' ),
+			array( WPXA_FREE_BASENAME ),
 			wpxa_free_legacy_basenames()
 		);
 
@@ -189,76 +230,325 @@ if ( ! function_exists( 'wpxa_sibling_free_is_active' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpxa_begin_legacy_redefine_suppression' ) ) {
+if ( ! function_exists( 'wpxa_register_free_idle_under_pro_notice' ) ) {
 	/**
-	 * Suppress "Constant WPXA_* already defined" warnings from unguarded legacy Free.
+	 * Admin notice when standalone Free is installed but Pro owns the stack.
 	 */
-	function wpxa_begin_legacy_redefine_suppression(): void {
-		if ( defined( 'WPXA_REDEFINE_SUPPRESSION_ACTIVE' ) && WPXA_REDEFINE_SUPPRESSION_ACTIVE ) {
+	function wpxa_register_free_idle_under_pro_notice(): void {
+		add_action(
+			'admin_notices',
+			static function (): void {
+				if ( ! current_user_can( 'activate_plugins' ) ) {
+					return;
+				}
+				echo '<div class="notice notice-info"><p>';
+				echo esc_html__(
+					'RadianceLux Article Publisher for X is installed but idle because X Articles Publisher Pro is active and already provides this functionality.',
+					'radiancelux-article-publisher-for-x'
+				);
+				echo '</p></div>';
+			}
+		);
+	}
+}
+
+if ( ! function_exists( 'wpxa_option_snapshot' ) ) {
+	/**
+	 * Snapshot one option without treating "missing" as a stored value.
+	 *
+	 * @param string $key Option name.
+	 * @return array{present:bool,value?:mixed}
+	 */
+	function wpxa_option_snapshot( string $key ): array {
+		$sentinel = new \stdClass();
+		$value    = get_option( $key, $sentinel );
+		if ( $value === $sentinel ) {
+			return array( 'present' => false );
+		}
+		return array(
+			'present' => true,
+			'value'   => $value,
+		);
+	}
+}
+
+if ( ! function_exists( 'wpxa_capture_shared_state_for_blog' ) ) {
+	/**
+	 * Capture shared Free options + `_wpxa_*` post meta for the current blog.
+	 *
+	 * Kept in request memory only (see legacy uninstall guard). Values match
+	 * what is already stored in the database (tokens remain encrypted).
+	 *
+	 * @return array{settings:array{present:bool,value?:mixed},tokens:array{present:bool,value?:mixed},crypto_key:array{present:bool,value?:mixed},postmeta:array<int,array<string,mixed>>}
+	 */
+	function wpxa_capture_shared_state_for_blog(): array {
+		global $wpdb;
+
+		$output = defined( 'ARRAY_A' ) ? ARRAY_A : 'ARRAY_A';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$meta = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+				$wpdb->esc_like( '_wpxa_' ) . '%'
+			),
+			$output
+		);
+
+		return array(
+			'settings'   => wpxa_option_snapshot( 'wpxa_settings' ),
+			'tokens'     => wpxa_option_snapshot( 'wpxa_tokens' ),
+			'crypto_key' => wpxa_option_snapshot( 'wpxa_crypto_key' ),
+			'postmeta'   => is_array( $meta ) ? $meta : array(),
+		);
+	}
+}
+
+if ( ! function_exists( 'wpxa_restore_option_unfiltered' ) ) {
+	/**
+	 * Write an option without Settings API sanitize callbacks.
+	 *
+	 * register_setting() attaches sanitize_option_{$name} filters that assume an
+	 * admin form POST. Restoring a snapshot must bypass those.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $value  Stored value.
+	 */
+	function wpxa_restore_option_unfiltered( string $option, $value ): void {
+		$hook = 'sanitize_option_' . $option;
+		remove_all_filters( $hook );
+		update_option( $option, $value );
+	}
+}
+
+if ( ! function_exists( 'wpxa_restore_shared_state_for_blog' ) ) {
+	/**
+	 * Restore a blog-level shared-state snapshot after a legacy uninstall wipe.
+	 *
+	 * @param array<string,mixed> $state Snapshot from wpxa_capture_shared_state_for_blog().
+	 */
+	function wpxa_restore_shared_state_for_blog( array $state ): void {
+		foreach ( array( 'settings' => 'wpxa_settings', 'tokens' => 'wpxa_tokens', 'crypto_key' => 'wpxa_crypto_key' ) as $field => $option ) {
+			$snap = isset( $state[ $field ] ) && is_array( $state[ $field ] ) ? $state[ $field ] : array();
+			if ( ! empty( $snap['present'] ) && array_key_exists( 'value', $snap ) ) {
+				wpxa_restore_option_unfiltered( $option, $snap['value'] );
+			}
+		}
+
+		$meta = isset( $state['postmeta'] ) && is_array( $state['postmeta'] ) ? $state['postmeta'] : array();
+		foreach ( $meta as $row ) {
+			if ( ! is_array( $row ) || ! isset( $row['post_id'], $row['meta_key'] ) ) {
+				continue;
+			}
+			$post_id  = (int) $row['post_id'];
+			$meta_key = (string) $row['meta_key'];
+			if ( $post_id <= 0 || 0 !== strpos( $meta_key, '_wpxa_' ) ) {
+				continue;
+			}
+			update_post_meta( $post_id, $meta_key, maybe_unserialize( $row['meta_value'] ?? '' ) );
+		}
+	}
+}
+
+if ( ! function_exists( 'wpxa_capture_shared_state_all_blogs' ) ) {
+	/**
+	 * Capture shared state for every blog (multisite-aware).
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	function wpxa_capture_shared_state_all_blogs(): array {
+		$out = array();
+		if ( function_exists( 'is_multisite' ) && is_multisite() ) {
+			$site_ids = get_sites(
+				array(
+					'fields' => 'ids',
+					'number' => 0,
+				)
+			);
+			foreach ( $site_ids as $site_id ) {
+				switch_to_blog( (int) $site_id );
+				$out[ (int) $site_id ] = wpxa_capture_shared_state_for_blog();
+				restore_current_blog();
+			}
+			return $out;
+		}
+
+		$blog_id         = function_exists( 'get_current_blog_id' ) ? (int) get_current_blog_id() : 1;
+		$out[ $blog_id ] = wpxa_capture_shared_state_for_blog();
+		return $out;
+	}
+}
+
+if ( ! function_exists( 'wpxa_restore_shared_state_all_blogs' ) ) {
+	/**
+	 * Restore shared state for every blog in a snapshot.
+	 *
+	 * @param array<int,array<string,mixed>> $blogs Snapshot map.
+	 */
+	function wpxa_restore_shared_state_all_blogs( array $blogs ): void {
+		if ( function_exists( 'is_multisite' ) && is_multisite() ) {
+			foreach ( $blogs as $site_id => $state ) {
+				if ( ! is_array( $state ) ) {
+					continue;
+				}
+				switch_to_blog( (int) $site_id );
+				wpxa_restore_shared_state_for_blog( $state );
+				restore_current_blog();
+			}
 			return;
 		}
-		define( 'WPXA_REDEFINE_SUPPRESSION_ACTIVE', true );
 
-		set_error_handler(
-			static function ( $errno, $errstr ) {
-				if ( E_WARNING === $errno && is_string( $errstr ) && preg_match( '/^Constant WPXA_[A-Z_]+ already defined/', $errstr ) ) {
-					return true;
-				}
-				return false;
-			},
-			E_WARNING
-		);
+		foreach ( $blogs as $state ) {
+			if ( is_array( $state ) ) {
+				wpxa_restore_shared_state_for_blog( $state );
+			}
+			break;
+		}
+	}
+}
 
-		add_action(
-			'plugins_loaded',
-			static function () {
-				if ( defined( 'WPXA_REDEFINE_SUPPRESSION_ACTIVE' ) && WPXA_REDEFINE_SUPPRESSION_ACTIVE ) {
-					restore_error_handler();
-				}
-			},
-			-9999
+if ( ! function_exists( 'wpxa_legacy_uninstall_snapshot' ) ) {
+	/**
+	 * pre_uninstall_plugin: snapshot shared data before a legacy Free uninstall wipe.
+	 *
+	 * @param string $plugin Plugin basename being uninstalled.
+	 */
+	function wpxa_legacy_uninstall_snapshot( $plugin ): void {
+		$plugin = plugin_basename( (string) $plugin );
+		if ( ! in_array( $plugin, wpxa_free_legacy_basenames(), true ) ) {
+			return;
+		}
+
+		/*
+		 * Request-scoped memory only — uninstall_plugin fires in the same request
+		 * after legacy uninstall.php returns. No temp options/files; tokens stay
+		 * in their existing encrypted option form while held here.
+		 */
+		$GLOBALS['wpxa_legacy_uninstall_snapshot'] = array(
+			'plugin' => $plugin,
+			'blogs'  => wpxa_capture_shared_state_all_blogs(),
 		);
+	}
+}
+
+if ( ! function_exists( 'wpxa_legacy_uninstall_restore' ) ) {
+	/**
+	 * deleted_plugin: restore shared data after a legacy Free uninstall wipe.
+	 *
+	 * WordPress includes uninstall.php from uninstall_plugin() and returns
+	 * without firing a generic post-uninstall action when uninstall.php exists.
+	 * deleted_plugin runs next in delete_plugins() (even if filesystem delete fails).
+	 *
+	 * @param string $plugin  Plugin basename that was uninstalled/deleted.
+	 * @param bool   $deleted Whether the plugin files were removed (unused).
+	 */
+	function wpxa_legacy_uninstall_restore( $plugin, $deleted = false ): void {
+		unset( $deleted );
+		$plugin = plugin_basename( (string) $plugin );
+		$snap   = isset( $GLOBALS['wpxa_legacy_uninstall_snapshot'] ) && is_array( $GLOBALS['wpxa_legacy_uninstall_snapshot'] )
+			? $GLOBALS['wpxa_legacy_uninstall_snapshot']
+			: null;
+		$GLOBALS['wpxa_legacy_uninstall_snapshot'] = null;
+
+		if ( ! is_array( $snap ) ) {
+			return;
+		}
+		if ( ( $snap['plugin'] ?? '' ) !== $plugin ) {
+			return;
+		}
+		if ( ! in_array( $plugin, wpxa_free_legacy_basenames(), true ) ) {
+			return;
+		}
+
+		$blogs = isset( $snap['blogs'] ) && is_array( $snap['blogs'] ) ? $snap['blogs'] : array();
+		wpxa_restore_shared_state_all_blogs( $blogs );
+	}
+}
+
+if ( ! function_exists( 'wpxa_register_legacy_uninstall_guard' ) ) {
+	/**
+	 * Guard shared data when an unguarded legacy Free uninstall.php runs.
+	 *
+	 * Flow in delete_plugins():
+	 * 1. pre_uninstall_plugin — snapshot shared state into request memory
+	 * 2. legacy uninstall.php — wipes options/meta
+	 * 3. deleted_plugin — restore snapshot (runs even if filesystem delete fails)
+	 *
+	 * Only legacy Free basenames are guarded. Uninstalling this renamed Free
+	 * plugin itself does not snapshot, so its wipe still runs normally.
+	 */
+	function wpxa_register_legacy_uninstall_guard(): void {
+		add_action( 'pre_uninstall_plugin', 'wpxa_legacy_uninstall_snapshot', 10, 1 );
+		add_action( 'deleted_plugin', 'wpxa_legacy_uninstall_restore', 10, 2 );
 	}
 }
 
 if ( ! function_exists( 'wpxa_register_legacy_free_admin_notice' ) ) {
 	/**
-	 * Show an admin notice after legacy Free plugins were auto-deactivated.
+	 * Persistent Plugins-screen notice while a legacy Free install remains on disk.
 	 */
 	function wpxa_register_legacy_free_admin_notice(): void {
 		add_action(
 			'admin_notices',
-			static function () {
+			static function (): void {
 				if ( ! current_user_can( 'activate_plugins' ) ) {
 					return;
 				}
-				$deactivated = get_transient( 'wpxa_legacy_free_deactivated' );
-				if ( ! is_array( $deactivated ) || empty( $deactivated ) ) {
+				if ( ! function_exists( 'get_current_screen' ) ) {
 					return;
 				}
-				delete_transient( 'wpxa_legacy_free_deactivated' );
-
-				$labels = array();
-				foreach ( $deactivated as $basename ) {
-					if ( 'wp-x-articles/wp-x-articles.php' === $basename ) {
-						$labels[] = 'WP X Articles';
-					} elseif ( 'x-articles-publisher/x-articles-publisher.php' === $basename ) {
-						$labels[] = 'X Articles Publisher';
-					} else {
-						$labels[] = $basename;
-					}
+				$screen = get_current_screen();
+				if ( ! $screen || 'plugins' !== $screen->id ) {
+					return;
 				}
 
-				echo '<div class="notice notice-warning is-dismissible"><p>';
+				$installed = wpxa_installed_legacy_free_basenames();
+				if ( empty( $installed ) ) {
+					return;
+				}
+
+				$labels = array_map( 'wpxa_legacy_free_label', $installed );
+
+				echo '<div class="notice notice-info"><p>';
 				echo esc_html(
 					sprintf(
 						/* translators: %s: comma-separated legacy plugin names */
-						__( 'RadianceLux Article Publisher for X replaced an older Free install (%s), which has been deactivated. Your settings and X connection were kept. You can delete the old plugin folder when ready — deleting it while this plugin is active may erase shared data on older releases that lack an uninstall guard.', 'radiancelux-article-publisher-for-x' ),
+						__( 'An older Free plugin (%s) is still installed but deactivated. You can delete it from the Plugins screen while RadianceLux Article Publisher for X is active — your settings and X connection will be kept.', 'radiancelux-article-publisher-for-x' ),
 						implode( ', ', $labels )
 					)
 				);
 				echo '</p></div>';
 			}
 		);
+	}
+}
+
+if ( ! function_exists( 'wpxa_register_legacy_activate_link_guards' ) ) {
+	/**
+	 * Hide Activate for legacy Free while this renamed Free owns the stack.
+	 *
+	 * WordPress has no hook that blocks including another plugin’s main file on
+	 * Activate; removing the link avoids the common path. Force-activation may
+	 * still emit harmless WPXA_* redefinition warnings from unguarded legacy code.
+	 */
+	function wpxa_register_legacy_activate_link_guards(): void {
+		foreach ( wpxa_free_legacy_basenames() as $basename ) {
+			add_filter(
+				'plugin_action_links_' . $basename,
+				static function ( array $links ): array {
+					unset( $links['activate'] );
+					$links['wpxa_replaced'] = esc_html__( 'Replaced by RadianceLux Article Publisher for X', 'radiancelux-article-publisher-for-x' );
+					return $links;
+				}
+			);
+			add_filter(
+				'network_admin_plugin_action_links_' . $basename,
+				static function ( array $links ): array {
+					unset( $links['activate'] );
+					$links['wpxa_replaced'] = esc_html__( 'Replaced by RadianceLux Article Publisher for X', 'radiancelux-article-publisher-for-x' );
+					return $links;
+				}
+			);
+		}
 	}
 }
