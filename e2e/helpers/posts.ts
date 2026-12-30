@@ -27,7 +27,7 @@ export async function createPost(
 		title: opts.title,
 		content:
 			opts.content ||
-			'<!-- wp:paragraph --><p>E2E body for X Articles Publisher.</p><!-- /wp:paragraph -->',
+			'<!-- wp:paragraph --><p>E2E body for RadianceLux Article Publisher for X.</p><!-- /wp:paragraph -->',
 		status: opts.status || 'draft',
 		type: opts.type || 'post',
 		date: opts.date || '',

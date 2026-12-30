@@ -1,7 +1,7 @@
 {
-  "name": "x-articles-publisher",
+  "name": "radiancelux-article-publisher-for-x",
   "private": true,
-  "description": "Dev tooling: WordPress Playground sandbox and Playwright E2E for X Articles Publisher",
+  "description": "Dev tooling: WordPress Playground sandbox and Playwright E2E for RadianceLux Article Publisher for X",
   "scripts": {
     "wp:start": "node playground/wp-start.mjs",
     "wp:start:kh": "WPXA_BLUEPRINT=kh node playground/wp-start.mjs",

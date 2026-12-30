@@ -95,8 +95,8 @@ final class SettingsUiTest extends TestCase {
 
 		$this->assertCount( 1, $this->menu_pages );
 		$args = $this->menu_pages[0];
-		$this->assertSame( 'X Articles Publisher', $args[0] );
-		$this->assertSame( 'X Articles', $args[1] );
+		$this->assertSame( 'RadianceLux Article Publisher for X', $args[0] );
+		$this->assertSame( 'RadianceLux', $args[1] );
 		$this->assertSame( 'manage_options', $args[2] );
 		$this->assertSame( Settings::PAGE, $args[3] );
 		$this->assertSame( 58, $args[6] );
@@ -334,7 +334,7 @@ final class SettingsUiTest extends TestCase {
 		$this->assertStringContainsString( 'class="submit"', $src );
 		$this->assertStringContainsString( '<span class="spinner wpxa-save-spinner" aria-hidden="true"></span>', $src );
 		$this->assertMatchesRegularExpression(
-			"/submit_button\s*\(\s*__\(\s*'Save settings',\s*'x-articles-publisher'\s*\)\s*,\s*'primary'\s*,\s*'submit'\s*,\s*false\s*\)/",
+			"/submit_button\s*\(\s*__\(\s*'Save settings',\s*'radiancelux-article-publisher-for-x'\s*\)\s*,\s*'primary'\s*,\s*'submit'\s*,\s*false\s*\)/",
 			$src
 		);
 		$this->assertStringContainsString( "'toplevel_page_' . self::PAGE", $src );

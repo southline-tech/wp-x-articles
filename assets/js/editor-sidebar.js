@@ -917,7 +917,7 @@
 							rel: 'noopener noreferrer',
 						},
 						i18n.proUpsell ||
-							'Want auto-publish, multi-account routing, or bulk backfill? See Pro'
+							'Want multi-account routing or bulk backfill? See Pro'
 					)
 				)
 			);

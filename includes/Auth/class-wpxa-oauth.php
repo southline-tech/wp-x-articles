@@ -112,7 +112,7 @@ final class OAuth {
 		$settings = $this->settings->get();
 		$client_id = $settings['client_id'];
 		if ( '' === $client_id ) {
-			return new \WP_Error( 'wpxa_missing_client_id', __( 'Set a Client ID before connecting.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_missing_client_id', __( 'Set a Client ID before connecting.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		$query = array(
@@ -172,7 +172,7 @@ final class OAuth {
 	 */
 	public function handle_callback(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to connect X.', 'x-articles-publisher' ), 403 );
+			wp_die( esc_html__( 'You do not have permission to connect X.', 'radiancelux-article-publisher-for-x' ), 403 );
 		}
 
 		$user_id = get_current_user_id();
@@ -189,11 +189,11 @@ final class OAuth {
 		$code  = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		if ( ! is_array( $pending ) || empty( $pending['state'] ) || ! hash_equals( (string) $pending['state'], $state ) ) {
-			$this->redirect_settings( 'error', __( 'Invalid OAuth state. Please try connecting again.', 'x-articles-publisher' ) );
+			$this->redirect_settings( 'error', __( 'Invalid OAuth state. Please try connecting again.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		if ( '' === $code || empty( $pending['code_verifier'] ) ) {
-			$this->redirect_settings( 'error', __( 'Missing authorization code.', 'x-articles-publisher' ) );
+			$this->redirect_settings( 'error', __( 'Missing authorization code.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		$result = $this->exchange_code( $code, (string) $pending['code_verifier'] );
@@ -273,7 +273,7 @@ final class OAuth {
 	public function ensure_fresh_access_token() {
 		$tokens = $this->tokens->get();
 		if ( '' === $tokens['access_token'] ) {
-			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		if ( $tokens['expires_at'] - 60 > time() ) {
@@ -292,7 +292,7 @@ final class OAuth {
 			if ( ! $owns_lock ) {
 				return new \WP_Error(
 					'wpxa_refresh_busy',
-					__( 'Token refresh is already in progress. Please try again.', 'x-articles-publisher' )
+					__( 'Token refresh is already in progress. Please try again.', 'radiancelux-article-publisher-for-x' )
 				);
 			}
 		}
@@ -301,7 +301,7 @@ final class OAuth {
 			// Re-read after acquiring the lock in case a peer finished first.
 			$tokens = $this->tokens->get();
 			if ( '' === $tokens['access_token'] ) {
-				return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'x-articles-publisher' ) );
+				return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'radiancelux-article-publisher-for-x' ) );
 			}
 			if ( $tokens['expires_at'] - 60 > time() ) {
 				return true;
@@ -310,9 +310,9 @@ final class OAuth {
 			if ( '' === $tokens['refresh_token'] ) {
 				$this->tokens->clear();
 				$this->queue_token_expired_notice(
-					__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under X Articles.', 'x-articles-publisher' )
+					__( 'Your X OAuth token has expired and no refresh token is available. Reconnect under X Articles.', 'radiancelux-article-publisher-for-x' )
 				);
-				return new \WP_Error( 'wpxa_refresh_missing', __( 'Refresh token missing. Please reconnect.', 'x-articles-publisher' ) );
+				return new \WP_Error( 'wpxa_refresh_missing', __( 'Refresh token missing. Please reconnect.', 'radiancelux-article-publisher-for-x' ) );
 			}
 
 			$settings = $this->settings->get();
@@ -326,7 +326,7 @@ final class OAuth {
 				if ( $this->is_refresh_token_rejected( $result ) ) {
 					$this->tokens->clear();
 					$this->queue_token_expired_notice(
-						__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under X Articles.', 'x-articles-publisher' )
+						__( 'Your X OAuth token could not be refreshed and has expired. Reconnect under X Articles.', 'radiancelux-article-publisher-for-x' )
 					);
 				}
 				return $result;
@@ -433,16 +433,16 @@ final class OAuth {
 		$detail = isset( $_GET['wpxa_detail'] ) ? sanitize_text_field( wp_unslash( $_GET['wpxa_detail'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		$messages = array(
-			'connected'    => __( 'Connected to X successfully.', 'x-articles-publisher' ),
-			'disconnected' => __( 'Disconnected from X.', 'x-articles-publisher' ),
+			'connected'    => __( 'Connected to X successfully.', 'radiancelux-article-publisher-for-x' ),
+			'disconnected' => __( 'Disconnected from X.', 'radiancelux-article-publisher-for-x' ),
 			'tested'       => '' !== $detail
 				? sprintf(
 					/* translators: %s: X username */
-					__( 'Connection OK. Signed in as @%s.', 'x-articles-publisher' ),
+					__( 'Connection OK. Signed in as @%s.', 'radiancelux-article-publisher-for-x' ),
 					$detail
 				)
-				: __( 'Connection OK.', 'x-articles-publisher' ),
-			'error'        => '' !== $detail ? $detail : __( 'Something went wrong.', 'x-articles-publisher' ),
+				: __( 'Connection OK.', 'radiancelux-article-publisher-for-x' ),
+			'error'        => '' !== $detail ? $detail : __( 'Something went wrong.', 'radiancelux-article-publisher-for-x' ),
 		);
 
 		if ( ! isset( $messages[ $status ] ) ) {
@@ -493,14 +493,14 @@ final class OAuth {
 		$code = (int) ( $response['status'] ?? 0 );
 		$data = json_decode( (string) ( $response['body'] ?? '' ), true );
 		if ( ! is_array( $data ) ) {
-			return new \WP_Error( 'wpxa_token_parse', __( 'Could not parse token response.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_token_parse', __( 'Could not parse token response.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		if ( $code < 200 || $code >= 300 || empty( $data['access_token'] ) ) {
 			$oauth_error = isset( $data['error'] ) ? (string) $data['error'] : '';
 			$detail      = isset( $data['error_description'] )
 				? (string) $data['error_description']
-				: ( '' !== $oauth_error ? $oauth_error : __( 'Token request failed.', 'x-articles-publisher' ) );
+				: ( '' !== $oauth_error ? $oauth_error : __( 'Token request failed.', 'radiancelux-article-publisher-for-x' ) );
 			return new \WP_Error(
 				'wpxa_token_http',
 				$detail,
@@ -533,7 +533,7 @@ final class OAuth {
 	 */
 	private function assert_manage_options( string $action ): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to manage X Articles Publisher.', 'x-articles-publisher' ), 403 );
+			wp_die( esc_html__( 'You do not have permission to manage RadianceLux Article Publisher for X.', 'radiancelux-article-publisher-for-x' ), 403 );
 		}
 		check_admin_referer( $action );
 	}

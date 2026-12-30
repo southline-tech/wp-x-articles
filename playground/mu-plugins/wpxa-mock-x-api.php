@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WPXA Mock X API
  * Description: Playground/E2E mu-plugin that mocks api.x.com / x.com HTTP and records requests.
- * Author: Southline Tech
+ * Author: Radiance Lux Technologies LLC
  * License: GPL-2.0-or-later
  *
  * @package WPXA
@@ -705,7 +705,7 @@ final class WPXA_Mock_X_API {
 
 		if ( 'create-post' === $cmd ) {
 			$title   = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['title'] ) ) : 'E2E Post'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			$content = isset( $_POST['content'] ) ? wp_kses_post( wp_unslash( (string) $_POST['content'] ) ) : '<!-- wp:paragraph --><p>E2E body for X Articles Publisher.</p><!-- /wp:paragraph -->'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$content = isset( $_POST['content'] ) ? wp_kses_post( wp_unslash( (string) $_POST['content'] ) ) : '<!-- wp:paragraph --><p>E2E body for RadianceLux Article Publisher for X.</p><!-- /wp:paragraph -->'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$status  = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( (string) $_POST['status'] ) ) : 'draft'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$type    = isset( $_POST['type'] ) ? sanitize_key( wp_unslash( (string) $_POST['type'] ) ) : 'post'; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$parent  = isset( $_POST['parent'] ) ? absint( $_POST['parent'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing

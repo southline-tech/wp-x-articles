@@ -42,7 +42,7 @@ final class Accounts {
 				'username'   => $username,
 				'label'      => '' !== $username
 					? '@' . ltrim( $username, '@' )
-					: __( 'Connected X account', 'x-articles-publisher' ),
+					: __( 'Connected X account', 'radiancelux-article-publisher-for-x' ),
 				'is_default' => true,
 			);
 		}
@@ -112,7 +112,7 @@ final class Accounts {
 			if ( null === $matched ) {
 				return new \WP_Error(
 					'wpxa_unknown_account',
-					__( 'Unknown X account.', 'x-articles-publisher' ),
+					__( 'Unknown X account.', 'radiancelux-article-publisher-for-x' ),
 					array( 'status' => 400 )
 				);
 			}
@@ -134,7 +134,7 @@ final class Accounts {
 		if ( ! is_array( $resolved ) || '' === (string) ( $resolved['id'] ?? '' ) ) {
 			return new \WP_Error(
 				'wpxa_not_connected',
-				__( 'Not connected to X.', 'x-articles-publisher' ),
+				__( 'Not connected to X.', 'radiancelux-article-publisher-for-x' ),
 				array( 'status' => 401 )
 			);
 		}

@@ -84,7 +84,7 @@ final class Client {
 	 */
 	public function publish( string $article_id ) {
 		if ( ! preg_match( '/^[0-9]{1,19}$/', $article_id ) ) {
-			return new \WP_Error( 'wpxa_invalid_article_id', __( 'Invalid article id.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_invalid_article_id', __( 'Invalid article id.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		return $this->authorized_json( 'POST', '/2/articles/' . rawurlencode( $article_id ) . '/publish', null, 200 );
@@ -165,7 +165,7 @@ final class Client {
 
 		$tokens = $this->tokens->get();
 		if ( '' === $tokens['access_token'] ) {
-			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_not_connected', __( 'Not connected to X.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		$settings = $this->settings->get();
@@ -182,7 +182,7 @@ final class Client {
 			$headers['Content-Type'] = 'application/json';
 			$encoded                 = wp_json_encode( $json_body );
 			if ( false === $encoded ) {
-				return new \WP_Error( 'wpxa_json_encode', __( 'Could not encode request body.', 'x-articles-publisher' ) );
+				return new \WP_Error( 'wpxa_json_encode', __( 'Could not encode request body.', 'radiancelux-article-publisher-for-x' ) );
 			}
 			$body = $encoded;
 		}
@@ -215,7 +215,7 @@ final class Client {
 		}
 
 		$type   = '';
-		$detail = __( 'X API request failed.', 'x-articles-publisher' );
+		$detail = __( 'X API request failed.', 'radiancelux-article-publisher-for-x' );
 
 		if ( isset( $decoded['detail'] ) && is_string( $decoded['detail'] ) ) {
 			$detail = $decoded['detail'];
@@ -233,16 +233,16 @@ final class Client {
 
 		// Prefer clear, actionable copy for common billing / rate-limit failures.
 		if ( 402 === $status ) {
-			$detail = __( 'X API credits are required or depleted. Add credits in the X Developer Console, then try again.', 'x-articles-publisher' );
+			$detail = __( 'X API credits are required or depleted. Add credits in the X Developer Console, then try again.', 'radiancelux-article-publisher-for-x' );
 		} elseif ( 429 === $status ) {
 			$retry_hint = isset( $headers['retry-after'] ) ? (string) $headers['retry-after'] : '';
 			$detail     = '' !== $retry_hint
 				? sprintf(
 					/* translators: %s: Retry-After seconds */
-					__( 'X API rate limit reached. Wait %s seconds, then try again.', 'x-articles-publisher' ),
+					__( 'X API rate limit reached. Wait %s seconds, then try again.', 'radiancelux-article-publisher-for-x' ),
 					$retry_hint
 				)
-				: __( 'X API rate limit reached. Wait a moment, then try again.', 'x-articles-publisher' );
+				: __( 'X API rate limit reached. Wait a moment, then try again.', 'radiancelux-article-publisher-for-x' );
 		}
 
 		$retry_after = isset( $headers['retry-after'] ) ? (string) $headers['retry-after'] : '';

@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall X Articles Publisher.
+ * Uninstall RadianceLux Article Publisher for X.
  *
  * @package WPXA
  */
