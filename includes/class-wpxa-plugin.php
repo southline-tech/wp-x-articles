@@ -32,6 +32,13 @@ final class Plugin {
 	private static ?self $instance = null;
 
 	/**
+	 * Whether boot() has already wired hooks for this request.
+	 *
+	 * @var bool
+	 */
+	private bool $booted = false;
+
+	/**
 	 * Get the singleton.
 	 */
 	public static function instance(): self {
@@ -43,9 +50,13 @@ final class Plugin {
 	}
 
 	/**
-	 * Activation: seed defaults.
+	 * Activation: retire legacy Free installs and seed defaults.
 	 */
 	public static function activate(): void {
+		if ( function_exists( 'wpxa_deactivate_legacy_free_plugins' ) ) {
+			wpxa_deactivate_legacy_free_plugins();
+		}
+
 		$settings = get_option( 'wpxa_settings', null );
 		if ( ! is_array( $settings ) ) {
 			update_option( 'wpxa_settings', Settings::defaults() );
@@ -60,9 +71,14 @@ final class Plugin {
 	}
 
 	/**
-	 * Boot runtime hooks.
+	 * Boot runtime hooks (idempotent — dual Free load must not double-register).
 	 */
 	public function boot(): void {
+		if ( $this->booted ) {
+			return;
+		}
+		$this->booted = true;
+
 		// Translations are auto-loaded by WordPress.org since WP 4.6; no load_plugin_textdomain().
 
 		add_action( 'init', array( Meta::class, 'register' ) );

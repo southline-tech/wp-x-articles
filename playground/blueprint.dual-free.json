@@ -1,0 +1,37 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "preferredVersions": {
+    "php": "8.2",
+    "wp": "latest"
+  },
+  "features": {
+    "networking": false
+  },
+  "landingPage": "/wp-admin/plugins.php",
+  "login": true,
+  "steps": [
+    {
+      "step": "setSiteOptions",
+      "options": {
+        "blogname": "Dual Free coexistence QA",
+        "permalink_structure": ""
+      }
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "x-articles-publisher/x-articles-publisher.php"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php'; update_option('wpxa_settings', array('auto_publish' => false, 'default_title' => 'LEGACY-SETTINGS-MARKER')); update_option('wpxa_tokens', array('access_token' => 'keep-me-token')); echo 'SEED_OK'; ?>"
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php\nrequire_once '/wordpress/wp-load.php';\n$active = (array) get_option('active_plugins', array());\n$legacy = 'x-articles-publisher/x-articles-publisher.php';\n$renamed = 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php';\n$pro = 'x-articles-publisher-pro/x-articles-publisher-pro.php';\n$report = array(\n  'WPXA_VERSION' => defined('WPXA_VERSION') ? WPXA_VERSION : null,\n  'WPXA_FILE' => defined('WPXA_FILE') ? WPXA_FILE : null,\n  'legacy_active' => in_array($legacy, $active, true),\n  'renamed_active' => in_array($renamed, $active, true),\n  'pro_active' => in_array($pro, $active, true),\n  'settings_marker' => (get_option('wpxa_settings')['default_title'] ?? null),\n  'token_kept' => ((get_option('wpxa_tokens')['access_token'] ?? null) === 'keep-me-token'),\n  'transient_notice' => get_transient('wpxa_legacy_free_deactivated'),\n  'active_plugins' => $active,\n);\necho 'DUAL_FREE_REPORT:' . wp_json_encode($report);\n"
+    }
+  ]
+}

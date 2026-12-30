@@ -571,7 +571,7 @@ final class Settings {
 			}
 			?>
 			<?php if ( $enabled_tab_count > 1 ) : ?>
-				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'X Articles settings tabs', 'radiancelux-article-publisher-for-x' ); ?>">
+				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'RadianceLux settings tabs', 'radiancelux-article-publisher-for-x' ); ?>">
 					<?php foreach ( $tabs as $tab_id => $tab ) : ?>
 						<?php if ( empty( $tab['enabled'] ) ) : ?>
 							<?php continue; ?>

@@ -84,7 +84,55 @@ if ( ! function_exists( 'wpxa_uninstall_for_blog' ) ) {
 }
 
 /**
- * Run uninstall across the network (or single site), unless Pro is active.
+ * Whether another Free basename (renamed or legacy) remains active.
+ *
+ * @param string $uninstalling Basename currently being removed.
+ */
+if ( ! function_exists( 'wpxa_sibling_free_is_active' ) ) {
+	/**
+	 * @param string $uninstalling Basename being removed (may be empty).
+	 */
+	function wpxa_sibling_free_is_active( string $uninstalling = '' ): bool {
+		$candidates = array(
+			'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php',
+			'x-articles-publisher/x-articles-publisher.php',
+			'wp-x-articles/wp-x-articles.php',
+		);
+
+		$plugins = get_option( 'active_plugins', array() );
+		if ( ! is_array( $plugins ) ) {
+			$plugins = array();
+		}
+
+		foreach ( $candidates as $basename ) {
+			if ( '' !== $uninstalling && $basename === $uninstalling ) {
+				continue;
+			}
+			if ( in_array( $basename, $plugins, true ) ) {
+				return true;
+			}
+		}
+
+		if ( function_exists( 'is_multisite' ) && is_multisite() ) {
+			$sitewide = get_site_option( 'active_sitewide_plugins', array() );
+			if ( is_array( $sitewide ) ) {
+				foreach ( $candidates as $basename ) {
+					if ( '' !== $uninstalling && $basename === $uninstalling ) {
+						continue;
+					}
+					if ( isset( $sitewide[ $basename ] ) ) {
+						return true;
+					}
+				}
+			}
+		}
+
+		return false;
+	}
+}
+
+/**
+ * Run uninstall across the network (or single site), unless Pro or sibling Free is active.
  */
 if ( ! function_exists( 'wpxa_run_uninstall' ) ) {
 	/**
@@ -92,6 +140,15 @@ if ( ! function_exists( 'wpxa_run_uninstall' ) ) {
 	 */
 	function wpxa_run_uninstall(): void {
 		if ( wpxa_pro_is_active() ) {
+			return;
+		}
+
+		$uninstalling = '';
+		if ( defined( 'WP_UNINSTALL_PLUGIN' ) && is_string( WP_UNINSTALL_PLUGIN ) && '' !== WP_UNINSTALL_PLUGIN && true !== WP_UNINSTALL_PLUGIN ) {
+			$uninstalling = plugin_basename( WP_UNINSTALL_PLUGIN );
+		}
+
+		if ( wpxa_sibling_free_is_active( $uninstalling ) ) {
 			return;
 		}
 
