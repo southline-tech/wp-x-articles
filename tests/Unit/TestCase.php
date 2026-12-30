@@ -306,6 +306,23 @@ abstract class TestCase extends PHPUnitTestCase {
 		Functions\when( 'get_current_user_id' )->justReturn( 0 );
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'get_post_type_object' )->alias(
+			static function ( $post_type ) {
+				$type = (string) $post_type;
+				if ( '' === $type ) {
+					return null;
+				}
+				$publish = 'post' === $type || 'page' === $type
+					? 'publish_posts'
+					: 'publish_' . $type . 's';
+				return (object) array(
+					'name' => $type,
+					'cap'  => (object) array(
+						'publish_posts' => $publish,
+					),
+				);
+			}
+		);
 		Functions\when( 'wp_attachment_is_image' )->justReturn( true );
 		Functions\when( 'wp_tempnam' )->alias(
 			static function ( $filename = '', $dir = '' ) {

@@ -169,4 +169,18 @@ final class EditorSidebarJsTest extends TestCase {
 		$this->assertStringContainsString( 'wpxa-editor-actions--secondary', $src );
 		$this->assertStringContainsString( "runAction( 'draft', { force: true } )", $src );
 	}
+
+	public function test_action_buttons_respect_publish_and_edit_capabilities(): void {
+		$src = $this->sidebar_source();
+
+		$this->assertStringContainsString( 'canPublishPosts', $src );
+		$this->assertStringContainsString( 'var canPublish = canEditPost && canPublishPosts', $src );
+		$this->assertStringContainsString(
+			"var canDraft = canEditPost && ( canPublishPosts || postStatus === 'publish' )",
+			$src
+		);
+		$this->assertStringContainsString( 'if ( canPublish || canDraft )', $src );
+		$this->assertStringContainsString( 'canPublish: canPublish', $src );
+		$this->assertStringContainsString( 'core.canUser( \'update\', \'post\', postId )', $src );
+	}
 }

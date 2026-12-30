@@ -9,6 +9,7 @@ namespace WPXA\Editor;
 
 use WPXA\Admin\Settings;
 use WPXA\Auth\Accounts;
+use WPXA\Publish\Decision;
 use WPXA\Publish\Meta;
 use WPXA\Publish\Rest_Controller;
 use WPXA\Publish\Teaser;
@@ -176,6 +177,8 @@ final class Editor {
 		$default_mode    = (string) ( $this->settings->get()['default_mode'] ?? 'manual' );
 		$effective_mode  = '' !== $mode ? $mode : $default_mode;
 		$primary_publish = 'publish' === $effective_mode;
+		$can_publish     = Decision::user_can_publish_action( (int) $post->ID );
+		$can_draft       = Decision::user_can_draft_action( (int) $post->ID );
 		?>
 		<p>
 			<label for="wpxa_mode"><strong><?php echo esc_html__( 'Mode', 'x-articles-publisher' ); ?></strong></label><br />
@@ -235,48 +238,58 @@ final class Editor {
 				<?php endforeach; ?>
 			</div>
 		<?php endif; ?>
-		<p class="wpxa-classic-actions wpxa-classic-actions--primary">
-			<?php if ( $primary_publish ) : ?>
-				<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
-				</button>
-			<?php else : ?>
-				<button type="button" class="button button-primary wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
-				</button>
-			<?php endif; ?>
-		</p>
-		<p class="wpxa-classic-actions wpxa-classic-actions--secondary">
-			<?php if ( $primary_publish ) : ?>
-				<button type="button" class="button wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
-				</button>
-			<?php else : ?>
-				<button type="button" class="button wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
-				</button>
-			<?php endif; ?>
-			<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
-				<button type="button" class="button wpxa-action" data-wpxa-action="publish-draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
-					<?php echo esc_html__( 'Publish draft', 'x-articles-publisher' ); ?>
-				</button>
-			<?php endif; ?>
-		</p>
-		<?php if ( '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
-			<details class="wpxa-classic-more">
-				<summary><?php echo esc_html__( 'More actions', 'x-articles-publisher' ); ?></summary>
-				<p class="wpxa-classic-actions">
-					<button
-						type="button"
-						class="button wpxa-action"
-						data-wpxa-action="draft"
-						data-wpxa-force="1"
-						data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
-					>
-						<?php echo esc_html__( 'Reset & create new X draft', 'x-articles-publisher' ); ?>
+		<?php if ( $can_publish || $can_draft ) : ?>
+			<p class="wpxa-classic-actions wpxa-classic-actions--primary">
+				<?php if ( $primary_publish && $can_publish ) : ?>
+					<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
 					</button>
-				</p>
-			</details>
+				<?php elseif ( ! $primary_publish && $can_draft ) : ?>
+					<button type="button" class="button button-primary wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
+					</button>
+				<?php elseif ( $can_publish ) : ?>
+					<button type="button" class="button button-primary wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
+					</button>
+				<?php else : ?>
+					<button type="button" class="button button-primary wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
+					</button>
+				<?php endif; ?>
+			</p>
+			<p class="wpxa-classic-actions wpxa-classic-actions--secondary">
+				<?php if ( $primary_publish && $can_draft ) : ?>
+					<button type="button" class="button wpxa-action" data-wpxa-action="draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Create X Draft', 'x-articles-publisher' ); ?>
+					</button>
+				<?php elseif ( ! $primary_publish && $can_publish ) : ?>
+					<button type="button" class="button wpxa-action" data-wpxa-action="publish" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Publish to X Articles', 'x-articles-publisher' ); ?>
+					</button>
+				<?php endif; ?>
+				<?php if ( $can_publish && '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
+					<button type="button" class="button wpxa-action" data-wpxa-action="publish-draft" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
+						<?php echo esc_html__( 'Publish draft', 'x-articles-publisher' ); ?>
+					</button>
+				<?php endif; ?>
+			</p>
+			<?php if ( $can_draft && '' !== $article_id && Meta::STATUS_DRAFT_CREATED === $status ) : ?>
+				<details class="wpxa-classic-more">
+					<summary><?php echo esc_html__( 'More actions', 'x-articles-publisher' ); ?></summary>
+					<p class="wpxa-classic-actions">
+						<button
+							type="button"
+							class="button wpxa-action"
+							data-wpxa-action="draft"
+							data-wpxa-force="1"
+							data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
+						>
+							<?php echo esc_html__( 'Reset & create new X draft', 'x-articles-publisher' ); ?>
+						</button>
+					</p>
+				</details>
+			<?php endif; ?>
 		<?php endif; ?>
 		<p class="wpxa-classic-feedback" aria-live="polite"></p>
 		<?php
@@ -294,6 +307,7 @@ final class Editor {
 		$teaser_id   = Meta::get( (int) $post->ID, Meta::TEASER_POST_ID );
 		$teaser_url  = Meta::get( (int) $post->ID, Meta::TEASER_URL );
 		$has_image   = (int) get_post_thumbnail_id( $post ) > 0;
+		$can_publish = Decision::user_can_publish_action( (int) $post->ID );
 		?>
 		<p class="description">
 			<?php echo esc_html__( 'Draft-first: nothing posts until you click Post teaser to X.', 'x-articles-publisher' ); ?>
@@ -305,6 +319,7 @@ final class Editor {
 				id="wpxa_teaser_text"
 				rows="6"
 				data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
+				<?php disabled( ! $can_publish ); ?>
 			><?php echo esc_textarea( $teaser_text ); ?></textarea>
 		</p>
 		<p class="wpxa-teaser-counter" aria-live="polite">
@@ -313,7 +328,7 @@ final class Editor {
 			<?php echo esc_html( (string) Teaser::MAX_WEIGHTED_LENGTH ); ?>
 			<?php echo esc_html__( 'characters (URLs count as 23)', 'x-articles-publisher' ); ?>
 		</p>
-		<?php if ( $has_image ) : ?>
+		<?php if ( $has_image && $can_publish ) : ?>
 			<p>
 				<label>
 					<input type="checkbox" class="wpxa-teaser-attach-image" value="1" />
@@ -333,9 +348,11 @@ final class Editor {
 					</a>
 				</p>
 			<?php endif; ?>
-			<p class="description wpxa-teaser-repost-note">
-				<?php echo esc_html__( 'Posting again requires confirmation.', 'x-articles-publisher' ); ?>
-			</p>
+			<?php if ( $can_publish ) : ?>
+				<p class="description wpxa-teaser-repost-note">
+					<?php echo esc_html__( 'Posting again requires confirmation.', 'x-articles-publisher' ); ?>
+				</p>
+			<?php endif; ?>
 		<?php else : ?>
 			<p class="wpxa-status-line">
 				<strong><?php echo esc_html__( 'Teaser status', 'x-articles-publisher' ); ?>:</strong>
@@ -343,14 +360,16 @@ final class Editor {
 			</p>
 		<?php endif; ?>
 		<p class="wpxa-classic-actions">
-			<button
-				type="button"
-				class="button button-primary wpxa-teaser-post"
-				data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
-				data-already-posted="<?php echo '' !== $teaser_id ? '1' : '0'; ?>"
-			>
-				<?php echo esc_html__( 'Post teaser to X', 'x-articles-publisher' ); ?>
-			</button>
+			<?php if ( $can_publish ) : ?>
+				<button
+					type="button"
+					class="button button-primary wpxa-teaser-post"
+					data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>"
+					data-already-posted="<?php echo '' !== $teaser_id ? '1' : '0'; ?>"
+				>
+					<?php echo esc_html__( 'Post teaser to X', 'x-articles-publisher' ); ?>
+				</button>
+			<?php endif; ?>
 			<a
 				class="button wpxa-teaser-intent"
 				href="<?php echo esc_url( $intent ); ?>"
@@ -434,23 +453,28 @@ final class Editor {
 			$post_id = absint( wp_unslash( $_GET['post'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
 
+		$post_type         = (string) $screen->post_type;
+		$publish_cap       = Decision::publish_capability_for_post_type( $post_type );
+		$can_publish_posts = '' !== $publish_cap && current_user_can( $publish_cap );
+
 		wp_localize_script(
 			'wpxa-editor-sidebar',
 			'wpxaEditor',
 			array(
-				'restNamespace' => Rest_Controller::NAMESPACE,
-				'postTypes'     => $this->enabled_post_types(),
-				'defaultMode'   => (string) ( $this->settings->get()['default_mode'] ?? 'manual' ),
-				'connected'     => Accounts::is_connected(),
-				'accounts'      => Accounts::list(),
-				'isProActive'   => Settings::is_pro_active(),
-				'pricingUrl'    => Settings::PRICING_URL,
-				'panels'        => array_values( $this->editor_panels( $post_id ) ),
-				'teaser'        => array(
+				'restNamespace'    => Rest_Controller::NAMESPACE,
+				'postTypes'        => $this->enabled_post_types(),
+				'defaultMode'      => (string) ( $this->settings->get()['default_mode'] ?? 'manual' ),
+				'connected'        => Accounts::is_connected(),
+				'accounts'         => Accounts::list(),
+				'isProActive'      => Settings::is_pro_active(),
+				'pricingUrl'       => Settings::PRICING_URL,
+				'canPublishPosts'  => $can_publish_posts,
+				'panels'           => array_values( $this->editor_panels( $post_id ) ),
+				'teaser'           => array(
 					'maxLength' => Teaser::MAX_WEIGHTED_LENGTH,
 					'urlWeight' => Teaser::URL_WEIGHT,
 				),
-				'i18n'          => $this->i18n(),
+				'i18n'             => $this->i18n(),
 			)
 		);
 	}

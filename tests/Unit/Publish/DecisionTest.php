@@ -82,4 +82,43 @@ final class DecisionTest extends TestCase {
 		$this->assertTrue( $result['should'] );
 		$this->assertSame( 'draft', $result['mode'] );
 	}
+
+	public function test_publish_capability_for_kh_short_story(): void {
+		Functions\when( 'get_post_type_object' )->alias(
+			static function ( $post_type ) {
+				if ( 'kh_short_story' !== $post_type ) {
+					return null;
+				}
+				return (object) array(
+					'name' => 'kh_short_story',
+					'cap'  => (object) array(
+						'publish_posts' => 'publish_kh_short_stories',
+					),
+				);
+			}
+		);
+		$post = $this->make_post(
+			array(
+				'post_type'   => 'kh_short_story',
+				'post_status' => 'draft',
+			)
+		);
+		$this->assertSame(
+			'publish_kh_short_stories',
+			Decision::publish_capability_for_post( (int) $post->ID )
+		);
+	}
+
+	public function test_manual_publish_requires_edit_even_when_user_can_publish_posts(): void {
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $cap, $id = null ) {
+				unset( $id );
+				return 'publish_posts' === $cap;
+			}
+		);
+		$post   = $this->make_post( array( 'post_status' => 'draft' ) );
+		$result = $this->decision()->for_manual( $post, 'publish' );
+		$this->assertFalse( $result['should'] );
+		$this->assertSame( 'cannot_publish', $result['reason'] );
+	}
 }

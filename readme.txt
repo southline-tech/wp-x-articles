@@ -14,7 +14,7 @@ Publish WordPress posts as native X Articles through the official X API v2.
 
 X Articles Publisher connects your WordPress site to the official **X API v2 Articles** endpoints so you can publish posts (and other public post types) as native long-form X Articles.
 
-**Third-party service:** This plugin communicates with the X API at `api.x.com` and the X OAuth authorize endpoint at `x.com`. When you connect and publish, it sends your X Developer App credentials (Client ID / Client Secret), OAuth tokens, post titles, converted article content (text, structure, links), and optionally image media you choose to include. No data is sent until you configure credentials and connect an X account. Review X’s terms and privacy policy for how X processes that data.
+**Third-party service:** This plugin communicates with the X API at `api.x.com` and the X OAuth authorize endpoint at `x.com`. When you connect and publish, it sends your X Developer App credentials (Client ID / Client Secret), OAuth tokens, post titles, converted article content (text, structure, links), and optionally image media you choose to include. No data is sent until you configure credentials and connect an X account. Review the [X Terms of Service](https://x.com/en/tos) and [X Privacy Policy](https://x.com/en/privacy) for how X processes that data.
 
 Features:
 
@@ -35,6 +35,21 @@ Features:
 2. Activate **X Articles Publisher** through the **Plugins** menu.
 3. Go to **X Articles**, enter your X Developer App Client ID and Client Secret, and register the shown Redirect URI in the X Developer Console.
 4. Click **Connect to X**, then choose which post types and default publishing mode to use.
+
+== External services ==
+
+This plugin connects to the X (formerly Twitter) API to authenticate your X Developer App, refresh OAuth tokens, upload media, create and publish X Articles, and (when you choose) post companion teaser posts.
+
+It sends data to `api.x.com` and uses `x.com` for OAuth authorization:
+
+* When you connect or test the account, and whenever access tokens are refreshed: your X Developer App Client ID and Client Secret, plus OAuth authorization codes, PKCE verifiers, access tokens, and refresh tokens.
+* When you create or publish an X Article (manually or via scheduled auto-publish): the article title, converted DraftJS content (text, structure, links from the WordPress post), and any cover or inline image media included in the article.
+* When you click **Post teaser to X**: the teaser text and, if selected, the featured image media.
+* When verifying the connected account: a request for the authenticated X user profile (`/2/users/me`).
+
+No data is sent to X until you save Developer App credentials and connect an X account. The free plugin does not contact other external services in the background; optional marketing or documentation links (for example to the plugin site) open only when you click them. This plugin does not track users or send analytics.
+
+Use of X is subject to the [X Terms of Service](https://x.com/en/tos) and [X Privacy Policy](https://x.com/en/privacy).
 
 == Frequently Asked Questions ==
 
