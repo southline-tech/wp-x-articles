@@ -15,7 +15,7 @@ test.describe( 'Settings + simulated OAuth connect', () => {
 		await resetMock( page );
 
 		await openSettingsTab( page, 'connection' );
-		await expect( page.getByRole( 'heading', { name: 'X Articles Publisher' } ) ).toBeVisible();
+		await expect( page.getByRole( 'heading', { name: 'RadianceLux Article Publisher for X' } ) ).toBeVisible();
 		await expect( page.locator( '#wpxa_default_mode' ) ).toHaveCount( 0 );
 
 		await page.fill( '#wpxa_client_id', 'e2e-client-id-saved' );

@@ -20,11 +20,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Crosslink {
 
 	public const SHORTCODE = 'wpxa_read_on_x';
-	public const BLOCK     = 'x-articles-publisher/read-on-x';
+	public const BLOCK     = 'radiancelux-article-publisher-for-x/read-on-x';
 
 	/**
-	 * Pre-rename block name kept for posts saved under v1.0.0.
-	 * Hidden from the inserter; same render callback as BLOCK.
+	 * Slug before v1.1.4 rename (hidden from inserter).
+	 */
+	public const BLOCK_LEGACY_PREVIOUS = 'x-articles-publisher/read-on-x';
+
+	/**
+	 * Pre-rename block name kept for posts saved under v1.0.0 (hidden from inserter).
 	 */
 	public const BLOCK_LEGACY = 'wp-x-articles/read-on-x';
 
@@ -103,30 +107,28 @@ final class Crosslink {
 			),
 		);
 
-		register_block_type(
-			self::BLOCK,
-			array(
-				'api_version'     => 3,
-				'editor_script'   => 'wpxa-read-on-x-block',
-				'style'           => 'wpxa-crosslink',
-				'render_callback' => array( $this, 'render_block' ),
-				'attributes'      => $attributes,
-			)
+		$primary_args = array(
+			'api_version'     => 3,
+			'editor_script'   => 'wpxa-read-on-x-block',
+			'style'           => 'wpxa-crosslink',
+			'render_callback' => array( $this, 'render_block' ),
+			'attributes'      => $attributes,
 		);
 
-		// Hidden alias so content saved as wp-x-articles/read-on-x under v1.0.0 still renders.
-		register_block_type(
-			self::BLOCK_LEGACY,
-			array(
-				'api_version'     => 3,
-				'style'           => 'wpxa-crosslink',
-				'render_callback' => array( $this, 'render_block' ),
-				'attributes'      => $attributes,
-				'supports'        => array(
-					'inserter' => false,
-				),
-			)
+		register_block_type( self::BLOCK, $primary_args );
+
+		$hidden_alias_args = array(
+			'api_version'     => 3,
+			'style'           => 'wpxa-crosslink',
+			'render_callback' => array( $this, 'render_block' ),
+			'attributes'      => $attributes,
+			'supports'        => array(
+				'inserter' => false,
+			),
 		);
+
+		register_block_type( self::BLOCK_LEGACY_PREVIOUS, $hidden_alias_args );
+		register_block_type( self::BLOCK_LEGACY, $hidden_alias_args );
 	}
 
 	/**
@@ -225,7 +227,7 @@ final class Crosslink {
 		}
 
 		if ( '' === $label ) {
-			$label = __( 'Read & Discuss on X', 'x-articles-publisher' );
+			$label = __( 'Read & Discuss on X', 'radiancelux-article-publisher-for-x' );
 		} else {
 			$label = sanitize_text_field( $label );
 		}

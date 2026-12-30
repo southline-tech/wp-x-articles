@@ -115,9 +115,9 @@ final class Settings {
 		 */
 		$title = (string) apply_filters(
 			'wpxa_settings_page_title',
-			__( 'X Articles Publisher', 'x-articles-publisher' )
+			__( 'RadianceLux Article Publisher for X', 'radiancelux-article-publisher-for-x' )
 		);
-		return '' !== $title ? $title : __( 'X Articles Publisher', 'x-articles-publisher' );
+		return '' !== $title ? $title : __( 'RadianceLux Article Publisher for X', 'radiancelux-article-publisher-for-x' );
 	}
 
 	/**
@@ -184,7 +184,7 @@ final class Settings {
 	public function add_menu(): void {
 		add_menu_page(
 			self::page_title(),
-			__( 'X Articles', 'x-articles-publisher' ),
+			__( 'RadianceLux', 'radiancelux-article-publisher-for-x' ),
 			'manage_options',
 			self::PAGE,
 			array( $this, 'render_page' ),
@@ -243,7 +243,7 @@ final class Settings {
 		$settings = sprintf(
 			'<a href="%s">%s</a>',
 			esc_url( self::settings_url() ),
-			esc_html__( 'Settings', 'x-articles-publisher' )
+			esc_html__( 'Settings', 'radiancelux-article-publisher-for-x' )
 		);
 		array_unshift( $links, $settings );
 
@@ -251,7 +251,7 @@ final class Settings {
 			$links['wpxa_upgrade'] = sprintf(
 				'<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
 				esc_url( self::PRICING_URL ),
-				esc_html__( 'Upgrade to Pro', 'x-articles-publisher' )
+				esc_html__( 'Upgrade to Pro', 'radiancelux-article-publisher-for-x' )
 			);
 		}
 
@@ -303,7 +303,7 @@ final class Settings {
 			'wpxaAdminSettings',
 			array(
 				'i18n' => array(
-					'saving' => __( 'Saving…', 'x-articles-publisher' ),
+					'saving' => __( 'Saving…', 'radiancelux-article-publisher-for-x' ),
 				),
 			)
 		);
@@ -471,13 +471,13 @@ final class Settings {
 		$tabs = array(
 			'connection' => array(
 				'id'              => 'connection',
-				'label'           => __( 'Connection', 'x-articles-publisher' ),
+				'label'           => __( 'Connection', 'radiancelux-article-publisher-for-x' ),
 				'enabled'         => true,
 				'has_save_button' => true,
 			),
 			'publishing' => array(
 				'id'              => 'publishing',
-				'label'           => __( 'Publishing', 'x-articles-publisher' ),
+				'label'           => __( 'Publishing', 'radiancelux-article-publisher-for-x' ),
 				'enabled'         => true,
 				'has_save_button' => true,
 			),
@@ -486,7 +486,7 @@ final class Settings {
 		if ( ! self::is_pro_active() ) {
 			$tabs['upgrade'] = array(
 				'id'              => 'upgrade',
-				'label'           => __( 'Upgrade to Pro', 'x-articles-publisher' ),
+				'label'           => __( 'Upgrade to Pro', 'radiancelux-article-publisher-for-x' ),
 				'enabled'         => true,
 				'has_save_button' => false,
 			);
@@ -533,7 +533,7 @@ final class Settings {
 	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'x-articles-publisher' ) );
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		$tabs   = $this->settings_tabs();
@@ -559,7 +559,7 @@ final class Settings {
 			settings_errors();
 			?>
 			<p class="description">
-				<?php echo esc_html__( 'Connect your X Developer App to publish WordPress content as native X Articles. This plugin sends post titles, content, and media to the X API (api.x.com), a third-party service.', 'x-articles-publisher' ); ?>
+				<?php echo esc_html__( 'Connect your X Developer App to publish WordPress content as native X Articles. This plugin sends post titles, content, and media to the X API (api.x.com), a third-party service.', 'radiancelux-article-publisher-for-x' ); ?>
 			</p>
 
 			<?php
@@ -571,7 +571,7 @@ final class Settings {
 			}
 			?>
 			<?php if ( $enabled_tab_count > 1 ) : ?>
-				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'X Articles settings tabs', 'x-articles-publisher' ); ?>">
+				<nav class="nav-tab-wrapper wpxa-settings-tabs" aria-label="<?php echo esc_attr__( 'RadianceLux settings tabs', 'radiancelux-article-publisher-for-x' ); ?>">
 					<?php foreach ( $tabs as $tab_id => $tab ) : ?>
 						<?php if ( empty( $tab['enabled'] ) ) : ?>
 							<?php continue; ?>
@@ -605,7 +605,7 @@ final class Settings {
 					<p class="submit">
 						<?php
 						submit_button(
-							__( 'Save settings', 'x-articles-publisher' ),
+							__( 'Save settings', 'radiancelux-article-publisher-for-x' ),
 							'primary',
 							'submit',
 							false
@@ -669,14 +669,14 @@ final class Settings {
 		$redirect   = OAuth::redirect_uri();
 		?>
 		<div class="wpxa-settings-panel is-active" data-wpxa-tab="connection">
-			<h2><?php echo esc_html__( 'X Developer App', 'x-articles-publisher' ); ?></h2>
+			<h2><?php echo esc_html__( 'X Developer App', 'radiancelux-article-publisher-for-x' ); ?></h2>
 			<?php if ( ! self::is_pro_active() ) : ?>
 				<p class="description wpxa-upsell-note">
 					<?php
 					echo wp_kses(
 						sprintf(
 							/* translators: %s: Managed add-on pricing URL */
-							__( 'Don\'t want to configure an X Developer App? <a href="%s" target="_blank" rel="noopener noreferrer">Skip dev setup with Pro + the optional Managed add-on (+$10/mo)</a>.', 'x-articles-publisher' ),
+							__( 'Don\'t want to configure an X Developer App? <a href="%s" target="_blank" rel="noopener noreferrer">Skip dev setup with Pro + the optional Managed add-on (+$10/mo)</a>.', 'radiancelux-article-publisher-for-x' ),
 							esc_url( self::MANAGED_PRICING_URL )
 						),
 						array(
@@ -693,7 +693,7 @@ final class Settings {
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row">
-						<label for="wpxa_client_id"><?php echo esc_html__( 'Client ID', 'x-articles-publisher' ); ?></label>
+						<label for="wpxa_client_id"><?php echo esc_html__( 'Client ID', 'radiancelux-article-publisher-for-x' ); ?></label>
 					</th>
 					<td>
 						<input
@@ -708,7 +708,7 @@ final class Settings {
 				</tr>
 				<tr>
 					<th scope="row">
-						<label for="wpxa_client_secret"><?php echo esc_html__( 'Client Secret', 'x-articles-publisher' ); ?></label>
+						<label for="wpxa_client_secret"><?php echo esc_html__( 'Client Secret', 'radiancelux-article-publisher-for-x' ); ?></label>
 					</th>
 					<td>
 						<input
@@ -718,29 +718,29 @@ final class Settings {
 							name="<?php echo esc_attr( self::OPTION ); ?>[client_secret]"
 							value="<?php echo $has_secret ? '********' : ''; ?>"
 							autocomplete="new-password"
-							placeholder="<?php echo $has_secret ? esc_attr__( 'Saved — leave blank to keep', 'x-articles-publisher' ) : ''; ?>"
+							placeholder="<?php echo $has_secret ? esc_attr__( 'Saved — leave blank to keep', 'radiancelux-article-publisher-for-x' ) : ''; ?>"
 						/>
 						<p class="description">
-							<?php echo esc_html__( 'Stored encrypted. Leave blank when saving to keep the existing secret.', 'x-articles-publisher' ); ?>
+							<?php echo esc_html__( 'Stored encrypted. Leave blank when saving to keep the existing secret.', 'radiancelux-article-publisher-for-x' ); ?>
 						</p>
 						<p class="description">
 							<?php
-							echo esc_html__( 'Need help finding your OAuth 2.0 Client ID and Client Secret? ', 'x-articles-publisher' );
+							echo esc_html__( 'Need help finding your OAuth 2.0 Client ID and Client Secret? ', 'radiancelux-article-publisher-for-x' );
 							printf(
 								'<a href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a>',
 								esc_url( self::DEV_APP_DOCS_URL ),
-								esc_html__( 'Follow the step-by-step X Developer Console guide →', 'x-articles-publisher' )
+								esc_html__( 'Follow the step-by-step X Developer Console guide →', 'radiancelux-article-publisher-for-x' )
 							);
 							?>
 						</p>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php echo esc_html__( 'Redirect URI', 'x-articles-publisher' ); ?></th>
+					<th scope="row"><?php echo esc_html__( 'Redirect URI', 'radiancelux-article-publisher-for-x' ); ?></th>
 					<td>
 						<code class="wpxa-redirect-uri"><?php echo esc_html( $redirect ); ?></code>
 						<p class="description">
-							<?php echo esc_html__( 'Register this exact URI in the X Developer Console.', 'x-articles-publisher' ); ?>
+							<?php echo esc_html__( 'Register this exact URI in the X Developer Console.', 'radiancelux-article-publisher-for-x' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -768,7 +768,7 @@ final class Settings {
 		?>
 		<div class="wpxa-connection" data-wpxa-tab="connection">
 			<hr />
-			<h2><?php echo esc_html__( 'Account', 'x-articles-publisher' ); ?></h2>
+			<h2><?php echo esc_html__( 'Account', 'radiancelux-article-publisher-for-x' ); ?></h2>
 			<p>
 				<?php if ( $connected ) : ?>
 					<span class="wpxa-status wpxa-status--ok">
@@ -777,29 +777,29 @@ final class Settings {
 							'' !== $connected_label
 								? sprintf(
 									/* translators: %s: X username */
-									__( 'Connected as @%s', 'x-articles-publisher' ),
+									__( 'Connected as @%s', 'radiancelux-article-publisher-for-x' ),
 									$connected_label
 								)
-								: __( 'Connected', 'x-articles-publisher' )
+								: __( 'Connected', 'radiancelux-article-publisher-for-x' )
 						);
 						?>
 					</span>
 				<?php else : ?>
-					<span class="wpxa-status wpxa-status--off"><?php echo esc_html__( 'Not connected', 'x-articles-publisher' ); ?></span>
+					<span class="wpxa-status wpxa-status--off"><?php echo esc_html__( 'Not connected', 'radiancelux-article-publisher-for-x' ); ?></span>
 				<?php endif; ?>
 			</p>
 
 			<p class="wpxa-actions">
 				<?php if ( ! $connected ) : ?>
 					<a class="button button-primary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_CONNECT ), OAuth::ACTION_CONNECT ) ); ?>">
-						<?php echo esc_html__( 'Connect to X', 'x-articles-publisher' ); ?>
+						<?php echo esc_html__( 'Connect to X', 'radiancelux-article-publisher-for-x' ); ?>
 					</a>
 				<?php elseif ( $token_connected ) : ?>
 					<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_TEST ), OAuth::ACTION_TEST ) ); ?>">
-						<?php echo esc_html__( 'Test connection', 'x-articles-publisher' ); ?>
+						<?php echo esc_html__( 'Test connection', 'radiancelux-article-publisher-for-x' ); ?>
 					</a>
 					<a class="button button-secondary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . OAuth::ACTION_DISCONNECT ), OAuth::ACTION_DISCONNECT ) ); ?>">
-						<?php echo esc_html__( 'Disconnect', 'x-articles-publisher' ); ?>
+						<?php echo esc_html__( 'Disconnect', 'radiancelux-article-publisher-for-x' ); ?>
 					</a>
 				<?php endif; ?>
 			</p>
@@ -815,10 +815,10 @@ final class Settings {
 		$show_kh_opt  = Kh_Author_Suite::is_active();
 		?>
 		<div class="wpxa-settings-panel is-active" data-wpxa-tab="publishing">
-			<h2><?php echo esc_html__( 'Publishing', 'x-articles-publisher' ); ?></h2>
+			<h2><?php echo esc_html__( 'Publishing', 'radiancelux-article-publisher-for-x' ); ?></h2>
 			<table class="form-table" role="presentation">
 				<tr>
-					<th scope="row"><?php echo esc_html__( 'Post types', 'x-articles-publisher' ); ?></th>
+					<th scope="row"><?php echo esc_html__( 'Post types', 'radiancelux-article-publisher-for-x' ); ?></th>
 					<td>
 						<fieldset>
 							<?php foreach ( $this->public_post_type_slugs() as $slug ) : ?>
@@ -834,30 +834,30 @@ final class Settings {
 							<?php endforeach; ?>
 						</fieldset>
 						<p class="description">
-							<?php echo esc_html__( 'Enable public post types to publish as X Articles. Includes kh_short_story when KH Author Suite is active.', 'x-articles-publisher' ); ?>
+							<?php echo esc_html__( 'Enable public post types to publish as X Articles. Includes kh_short_story when KH Author Suite is active.', 'radiancelux-article-publisher-for-x' ); ?>
 						</p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row">
-						<label for="wpxa_default_mode"><?php echo esc_html__( 'Default mode', 'x-articles-publisher' ); ?></label>
+						<label for="wpxa_default_mode"><?php echo esc_html__( 'Default mode', 'radiancelux-article-publisher-for-x' ); ?></label>
 					</th>
 					<td>
 						<select id="wpxa_default_mode" name="<?php echo esc_attr( self::OPTION ); ?>[default_mode]">
 							<option value="manual" <?php selected( $settings['default_mode'], 'manual' ); ?>>
-								<?php echo esc_html__( 'Manual', 'x-articles-publisher' ); ?>
+								<?php echo esc_html__( 'Manual', 'radiancelux-article-publisher-for-x' ); ?>
 							</option>
 							<option value="draft" <?php selected( $settings['default_mode'], 'draft' ); ?>>
-								<?php echo esc_html__( 'Create X draft', 'x-articles-publisher' ); ?>
+								<?php echo esc_html__( 'Create X draft', 'radiancelux-article-publisher-for-x' ); ?>
 							</option>
 							<option value="publish" <?php selected( $settings['default_mode'], 'publish' ); ?>>
-								<?php echo esc_html__( 'Publish to X', 'x-articles-publisher' ); ?>
+								<?php echo esc_html__( 'Publish to X', 'radiancelux-article-publisher-for-x' ); ?>
 							</option>
 						</select>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php echo esc_html__( 'Canonical footer', 'x-articles-publisher' ); ?></th>
+					<th scope="row"><?php echo esc_html__( 'Canonical footer', 'radiancelux-article-publisher-for-x' ); ?></th>
 					<td>
 						<label>
 							<input
@@ -866,12 +866,12 @@ final class Settings {
 								value="1"
 								<?php checked( $settings['canonical_footer'] ); ?>
 							/>
-							<?php echo esc_html__( 'Append “Originally published at …” with a link to the WordPress permalink', 'x-articles-publisher' ); ?>
+							<?php echo esc_html__( 'Append “Originally published at …” with a link to the WordPress permalink', 'radiancelux-article-publisher-for-x' ); ?>
 						</label>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php echo esc_html__( 'Cross-link', 'x-articles-publisher' ); ?></th>
+					<th scope="row"><?php echo esc_html__( 'Cross-link', 'radiancelux-article-publisher-for-x' ); ?></th>
 					<td>
 						<label class="wpxa-checkbox">
 							<input
@@ -880,7 +880,7 @@ final class Settings {
 								value="1"
 								<?php checked( $settings['crosslink_enabled'] ); ?>
 							/>
-							<?php echo esc_html__( 'Enable “Read & Discuss on X” shortcode, block, and link output', 'x-articles-publisher' ); ?>
+							<?php echo esc_html__( 'Enable “Read & Discuss on X” shortcode, block, and link output', 'radiancelux-article-publisher-for-x' ); ?>
 						</label>
 						<label class="wpxa-checkbox">
 							<input
@@ -889,13 +889,13 @@ final class Settings {
 								value="1"
 								<?php checked( $settings['crosslink_auto_append'] ); ?>
 							/>
-							<?php echo esc_html__( 'Automatically append the cross-link to the content (off by default)', 'x-articles-publisher' ); ?>
+							<?php echo esc_html__( 'Automatically append the cross-link to the content (off by default)', 'radiancelux-article-publisher-for-x' ); ?>
 						</label>
 					</td>
 				</tr>
 				<?php if ( $show_kh_opt ) : ?>
 					<tr>
-						<th scope="row"><?php echo esc_html__( 'KH Author Suite', 'x-articles-publisher' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'KH Author Suite', 'radiancelux-article-publisher-for-x' ); ?></th>
 						<td>
 							<label>
 								<input
@@ -904,7 +904,7 @@ final class Settings {
 									value="1"
 									<?php checked( $settings['kh_publish_toc_parents'] ); ?>
 								/>
-								<?php echo esc_html__( 'Allow publishing TOC parent short stories (skipped by default)', 'x-articles-publisher' ); ?>
+								<?php echo esc_html__( 'Allow publishing TOC parent short stories (skipped by default)', 'radiancelux-article-publisher-for-x' ); ?>
 							</label>
 						</td>
 					</tr>
@@ -923,74 +923,74 @@ final class Settings {
 		}
 		?>
 		<div class="wpxa-upgrade">
-			<h2><?php echo esc_html__( 'Upgrade to Pro', 'x-articles-publisher' ); ?></h2>
+			<h2><?php echo esc_html__( 'Upgrade to Pro', 'radiancelux-article-publisher-for-x' ); ?></h2>
 			<p class="description">
-				<?php echo esc_html__( 'Unlock automation, multi-account routing, and optional Managed hosting — while Free keeps full BYO X Developer App publishing.', 'x-articles-publisher' ); ?>
+				<?php echo esc_html__( 'Unlock automation, multi-account routing, and optional Managed hosting — while Free keeps full BYO X Developer App publishing.', 'radiancelux-article-publisher-for-x' ); ?>
 			</p>
 
 			<table class="widefat striped wpxa-upgrade-table">
 				<thead>
 					<tr>
-						<th scope="col"><?php echo esc_html__( 'Feature', 'x-articles-publisher' ); ?></th>
-						<th scope="col"><?php echo esc_html__( 'Free', 'x-articles-publisher' ); ?></th>
-						<th scope="col"><?php echo esc_html__( 'Pro', 'x-articles-publisher' ); ?></th>
+						<th scope="col"><?php echo esc_html__( 'Feature', 'radiancelux-article-publisher-for-x' ); ?></th>
+						<th scope="col"><?php echo esc_html__( 'Free', 'radiancelux-article-publisher-for-x' ); ?></th>
+						<th scope="col"><?php echo esc_html__( 'Pro', 'radiancelux-article-publisher-for-x' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr>
-						<td><?php echo esc_html__( 'BYO X Developer App + Guided Setup Wizard', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'BYO X Developer App + Guided Setup Wizard', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 					<tr>
-						<td><?php echo esc_html__( 'Manual publish & Create X Draft', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'Manual publish & Create X Draft', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 					<tr>
-						<td><?php echo esc_html__( 'Companion teaser posts', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'Companion teaser posts', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 					<tr>
-						<td><?php echo esc_html__( 'Auto-publish on WordPress publish', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( '—', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'Auto-publish on WordPress publish', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 					<tr>
-						<td><?php echo esc_html__( 'Multi-account routing', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( '—', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'Multi-account routing', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( '—', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 					<tr>
-						<td><?php echo esc_html__( 'Bulk backfill', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( '—', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Yes', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'Bulk backfill', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( '—', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Yes', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 					<tr>
-						<td><?php echo esc_html__( 'Managed (“Skip dev setup”) add-on', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( '—', 'x-articles-publisher' ); ?></td>
-						<td><?php echo esc_html__( 'Optional +$10/mo', 'x-articles-publisher' ); ?></td>
+						<td><?php echo esc_html__( 'Managed (“Skip dev setup”) add-on', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( '—', 'radiancelux-article-publisher-for-x' ); ?></td>
+						<td><?php echo esc_html__( 'Optional +$10/mo', 'radiancelux-article-publisher-for-x' ); ?></td>
 					</tr>
 				</tbody>
 			</table>
 
 			<div class="wpxa-upgrade-pricing">
-				<h3><?php echo esc_html__( 'Pro pricing', 'x-articles-publisher' ); ?></h3>
+				<h3><?php echo esc_html__( 'Pro pricing', 'radiancelux-article-publisher-for-x' ); ?></h3>
 				<ul>
-					<li><?php echo esc_html__( 'Personal — $9/mo or $49/yr', 'x-articles-publisher' ); ?></li>
-					<li><?php echo esc_html__( 'Publisher — $19/mo or $99/yr', 'x-articles-publisher' ); ?></li>
-					<li><?php echo esc_html__( 'Agency — $39/mo or $199/yr', 'x-articles-publisher' ); ?></li>
+					<li><?php echo esc_html__( 'Personal — $9/mo or $49/yr', 'radiancelux-article-publisher-for-x' ); ?></li>
+					<li><?php echo esc_html__( 'Publisher — $19/mo or $99/yr', 'radiancelux-article-publisher-for-x' ); ?></li>
+					<li><?php echo esc_html__( 'Agency — $39/mo or $199/yr', 'radiancelux-article-publisher-for-x' ); ?></li>
 				</ul>
 				<p>
-					<?php echo esc_html__( 'Every Pro tier includes 40 link-free articles/mo, with $5 top-up packs for 50 more. Core Pro tiers work with BYO + the Guided Setup Wizard.', 'x-articles-publisher' ); ?>
+					<?php echo esc_html__( 'Every Pro tier includes 40 link-free articles/mo, with $5 top-up packs for 50 more. Core Pro tiers work with BYO + the Guided Setup Wizard.', 'radiancelux-article-publisher-for-x' ); ?>
 				</p>
 				<p>
-					<?php echo esc_html__( 'Managed (“Skip dev setup”) is an optional +$10/mo add-on on top of any Pro tier — not required for Pro features.', 'x-articles-publisher' ); ?>
+					<?php echo esc_html__( 'Managed (“Skip dev setup”) is an optional +$10/mo add-on on top of any Pro tier — not required for Pro features.', 'radiancelux-article-publisher-for-x' ); ?>
 				</p>
 				<p>
 					<a class="button button-primary" href="<?php echo esc_url( self::PRICING_URL ); ?>" target="_blank" rel="noopener noreferrer">
-						<?php echo esc_html__( 'View Pro pricing', 'x-articles-publisher' ); ?>
+						<?php echo esc_html__( 'View Pro pricing', 'radiancelux-article-publisher-for-x' ); ?>
 					</a>
 				</p>
 			</div>

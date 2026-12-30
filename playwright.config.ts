@@ -36,9 +36,9 @@ export default defineConfig( {
 	],
 	webServer: {
 		command: 'node playground/wp-server.mjs',
-		// Prefer /wp-login.php (200) over `/` — WP 7.x can 302-loop the homepage,
-		// which leaves Playwright waiting on the webServer health check indefinitely.
-		url: `${ baseURL.replace( /\/$/, '' ) }/wp-login.php`,
+		// Prefer a static asset over `/` or `/wp-login.php`. WP 7.x / Playground
+		// auto-login can 302-loop those paths and stall Playwright's health check.
+		url: `${ baseURL.replace( /\/$/, '' ) }/wp-includes/js/jquery/jquery.min.js`,
 		reuseExistingServer: ! process.env.CI,
 		timeout: 300_000,
 		stdout: 'pipe',

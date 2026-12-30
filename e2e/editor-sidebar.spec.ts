@@ -44,7 +44,7 @@ test.describe( 'Unified X Articles Gutenberg sidebar', () => {
 
 		await expect(
 			page.getByRole( 'link', {
-				name: /Want auto-publish, multi-account routing, or bulk backfill\? See Pro/,
+				name: /Want multi-account routing or bulk backfill\? See Pro/,
 			} )
 		).toBeVisible();
 	} );

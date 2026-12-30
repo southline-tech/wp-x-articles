@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Build a WordPress.org-ready dist/x-articles-publisher.zip (runtime files only).
+# Build a WordPress.org-ready dist/radiancelux-article-publisher-for-x.zip (runtime files only).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
-STAGE="$DIST/x-articles-publisher"
-ZIP="$DIST/x-articles-publisher.zip"
+STAGE="$DIST/radiancelux-article-publisher-for-x"
+ZIP="$DIST/radiancelux-article-publisher-for-x.zip"
 
-# GitHub release asset name (e.g. x-articles-publisher-1.1.3.zip).
+# GitHub release asset name (e.g. radiancelux-article-publisher-for-x-1.1.4.zip).
 VERSION="$(
-	grep -E "define\(\s*'WPXA_VERSION'" "$ROOT/x-articles-publisher.php" \
+	grep -E "define\(\s*'WPXA_VERSION'" "$ROOT/radiancelux-article-publisher-for-x.php" \
 		| head -n1 \
 		| sed -E "s/.*'WPXA_VERSION',\s*'([^']+)'.*/\1/"
 )"
 if [[ -z "$VERSION" || "$VERSION" == *"WPXA_VERSION"* ]]; then
-	echo "ERROR: could not parse WPXA_VERSION from x-articles-publisher.php" >&2
+	echo "ERROR: could not parse WPXA_VERSION from radiancelux-article-publisher-for-x.php" >&2
 	exit 1
 fi
-VERSIONED_ZIP="$DIST/x-articles-publisher-${VERSION}.zip"
+VERSIONED_ZIP="$DIST/radiancelux-article-publisher-for-x-${VERSION}.zip"
 
 rm -rf "$DIST"
 mkdir -p "$STAGE"
@@ -29,7 +29,7 @@ copy_item() {
 	fi
 }
 
-copy_item "x-articles-publisher.php"
+copy_item "radiancelux-article-publisher-for-x.php"
 copy_item "uninstall.php"
 copy_item "LICENSE"
 copy_item "readme.txt"
@@ -71,7 +71,7 @@ find "$STAGE" -name 'index.php' -print >/dev/null
 
 (
 	cd "$DIST"
-	zip -rq "x-articles-publisher.zip" "x-articles-publisher"
+	zip -rq "radiancelux-article-publisher-for-x.zip" "radiancelux-article-publisher-for-x"
 )
 
 cp -f "$ZIP" "$VERSIONED_ZIP"
@@ -82,19 +82,19 @@ ZIP_LIST="$(unzip -l "$ZIP")"
 echo "--- zip listing (head) ---"
 head -n 40 <<< "$ZIP_LIST"
 echo "---"
-test -f "$STAGE/x-articles-publisher.php"
+test -f "$STAGE/radiancelux-article-publisher-for-x.php"
 test -f "$VERSIONED_ZIP"
-grep -q 'x-articles-publisher/x-articles-publisher.php' <<< "$ZIP_LIST"
-echo "OK: x-articles-publisher/x-articles-publisher.php present"
-echo "OK: versioned zip x-articles-publisher-${VERSION}.zip"
+grep -q 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' <<< "$ZIP_LIST"
+echo "OK: radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php present"
+echo "OK: versioned zip radiancelux-article-publisher-for-x-${VERSION}.zip"
 
 # Gutenberg "Read on X" block editor script must ship in every release zip.
 if [[ ! -f "$STAGE/blocks/read-on-x/block.js" ]]; then
 	echo "ERROR: staged blocks/read-on-x/block.js missing" >&2
 	exit 1
 fi
-if ! grep -q 'x-articles-publisher/blocks/read-on-x/block.js' <<< "$ZIP_LIST"; then
-	echo "ERROR: x-articles-publisher/blocks/read-on-x/block.js missing from ZIP" >&2
+if ! grep -q 'radiancelux-article-publisher-for-x/blocks/read-on-x/block.js' <<< "$ZIP_LIST"; then
+	echo "ERROR: radiancelux-article-publisher-for-x/blocks/read-on-x/block.js missing from ZIP" >&2
 	exit 1
 fi
-echo "OK: x-articles-publisher/blocks/read-on-x/block.js present"
+echo "OK: radiancelux-article-publisher-for-x/blocks/read-on-x/block.js present"

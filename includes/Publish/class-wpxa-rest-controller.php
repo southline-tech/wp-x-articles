@@ -182,29 +182,21 @@ final class Rest_Controller {
 	}
 
 	/**
-	 * Permission: publish_post for write/publish endpoints.
+	 * Permission: post type publish capability plus edit_post for write/publish endpoints.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function can_publish( $request ): bool {
-		$id = (int) $request['id'];
-		return $id > 0 && current_user_can( 'publish_post', $id );
+		return Decision::user_can_publish_action( (int) $request['id'] );
 	}
 
 	/**
-	 * Permission for creating an X draft: publish_post, or edit_post when the WP post is already published.
+	 * Permission for creating an X draft: publish + edit_post, or edit_post when the WP post is already published.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function can_draft( $request ): bool {
-		$id = (int) $request['id'];
-		if ( $id <= 0 ) {
-			return false;
-		}
-		if ( current_user_can( 'publish_post', $id ) ) {
-			return true;
-		}
-		return current_user_can( 'edit_post', $id ) && 'publish' === get_post_status( $id );
+		return Decision::user_can_draft_action( (int) $request['id'] );
 	}
 
 	/**

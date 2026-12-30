@@ -149,4 +149,16 @@ final class EditorTest extends TestCase {
 			$src
 		);
 	}
+
+	public function test_classic_actions_gate_on_decision_capabilities(): void {
+		$path = WPXA_DIR . 'includes/Editor/class-wpxa-editor.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+
+		$this->assertStringContainsString( 'Decision::user_can_publish_action', $src );
+		$this->assertStringContainsString( 'Decision::user_can_draft_action', $src );
+		$this->assertStringContainsString( 'canPublishPosts', $src );
+		$this->assertStringContainsString( 'canEditPost', $src );
+		$this->assertStringContainsString( 'if ( $can_publish || $can_draft )', $src );
+	}
 }

@@ -1,4 +1,6 @@
-# X Articles Publisher: v1.0.0 Engineering Spec
+# RadianceLux Article Publisher for X: v1.0.0 Engineering Spec
+
+> **Note (v1.1.4+):** Shipped identity is **RadianceLux Article Publisher for X** — slug / folder / main file `radiancelux-article-publisher-for-x` / `radiancelux-article-publisher-for-x.php`, text domain `radiancelux-article-publisher-for-x`. Internal `WPXA\` prefix, hooks, and option keys below are unchanged.
 
 Grounded in the X API v2 Articles OpenAPI (X API v2.175, docs updated 2026-12-22) and `radiancelux/kh-author-suite` at `main` 436f278 plus open PR #5 (v1.1.0, hierarchical stories).
 
@@ -6,8 +8,8 @@ Grounded in the X API v2 Articles OpenAPI (X API v2.175, docs updated 2026-12-22
 
 | Item | Value |
 | --- | --- |
-| Plugin slug / folder / main file | `x-articles-publisher` / `x-articles-publisher.php` |
-| Text domain | `x-articles-publisher` |
+| Plugin slug / folder / main file | `radiancelux-article-publisher-for-x` / `radiancelux-article-publisher-for-x.php` (was `x-articles-publisher` in v1.1.0–1.1.3) |
+| Text domain | `radiancelux-article-publisher-for-x` |
 | PHP namespace | `WPXA\` (classes under `includes/`) |
 | Prefix (functions, options, meta, hooks, handles) | `wpxa_` / `_wpxa_` for protected meta |
 | License | GPL-2.0-or-later |
@@ -17,7 +19,7 @@ Grounded in the X API v2 Articles OpenAPI (X API v2.175, docs updated 2026-12-22
 
 Plugin header fields: `Plugin Name`, `Description`, `Version`, `Requires at least`, `Requires PHP`, `Author`, `License: GPL-2.0-or-later`, `License URI`, `Text Domain`.
 
-`readme.txt`: WordPress.org format (`=== X Articles Publisher ===`, Contributors, Tags, Requires at least, Tested up to, Requires PHP, Stable tag, License, License URI; sections Description, Installation, Frequently Asked Questions, Screenshots, Changelog, Upgrade Notice). Must state that the plugin talks to the X API (third-party service) and list what data is sent.
+`readme.txt`: WordPress.org format (`=== RadianceLux Article Publisher for X ===`, Contributors, Tags, Requires at least, Tested up to, Requires PHP, Stable tag, License, License URI; sections Description, Installation, Frequently Asked Questions, Screenshots, Changelog, Upgrade Notice). Must state that the plugin talks to the X API (third-party service) and list what data is sent.
 
 Distribution rules:
 - The release zip contains only runtime files: main file, `includes/`, `assets/`, `blocks/` build output, `languages/`, `LICENSE`, `readme.txt`. No `vendor/` runtime dependencies, no `node_modules`, no tests, no Playground/E2E tooling.
@@ -82,7 +84,7 @@ Option `wpxa_oauth_pending` is not used; PKCE verifier and state live in user-sc
 
 Encryption: libsodium `sodium_crypto_secretbox` when available, else OpenSSL AES-256-GCM; key derived from `wp_salt( 'auth' )` plus a random site key stored in option `wpxa_crypto_key`. Secrets are never rendered back into form fields (show masked placeholder; blank submit keeps existing value) and never logged.
 
-Settings page **Settings -> X Articles Publisher**: credentials, Connect / Disconnect, Test connection (`GET /2/users/me`), post types checklist (all public post types), default mode, canonical footer, cross-link options, KH TOC-parent opt-in. Connection status shows the connected @username.
+Settings page **RadianceLux** admin menu (`wpxa-settings`): credentials, Connect / Disconnect, Test connection (`GET /2/users/me`), post types checklist (all public post types), default mode, canonical footer, cross-link options, KH TOC-parent opt-in. Connection status shows the connected @username.
 
 Token refresh: before any API call, if `expires_at - 60s < now`, refresh and persist the rotated refresh token. On refresh failure mark disconnected and show an admin notice.
 
@@ -144,7 +146,7 @@ Editor:
 - Status text after publishing: "Published to X Articles. Edits on WordPress do not sync to X yet."
 
 Front end:
-- Block `x-articles-publisher/read-on-x` and shortcode `[wpxa_read_on_x]`: renders only when `_wpxa_article_url` exists and cross-link is enabled. Output passes through `wpxa_crosslink_html`.
+- Block `radiancelux-article-publisher-for-x/read-on-x` (legacy aliases `x-articles-publisher/read-on-x`, `wp-x-articles/read-on-x`) and shortcode `[wpxa_read_on_x]`: renders only when `_wpxa_article_url` exists and cross-link is enabled. Output passes through `wpxa_crosslink_html`.
 - Optional auto-append to `the_content` for enabled post types (off by default).
 - CSS uses custom properties with fallbacks (`--wpxa-bg`, `--wpxa-fg`, `--wpxa-border`, `--wpxa-accent`) and inherits theme colors via `currentColor`, so it looks native on the dark Blocksy palette from KH Author Suite (background `#0F1115`, text `#D5D9E2`, headings `#F8F9FA`, links `#F08A8A`, borders `#2A2F3A`, body class `kh-dark-blocksy`) and in the e-reader themes (`.kh-ereader[data-theme="dark|sepia|light"]`). Visible focus styles, sufficient contrast.
 

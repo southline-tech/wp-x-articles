@@ -154,10 +154,62 @@ final class UninstallGuardTest extends TestCase {
 		);
 		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\when( 'get_site_option' )->justReturn( array() );
+		Functions\when( 'plugin_basename' )->returnArg();
 
 		$this->assertFalse( wpxa_pro_is_active() );
 		wpxa_run_uninstall();
 		$this->assertSame( 3, $this->delete_option_calls );
 		$this->assertNotEmpty( $wpdb->queries );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_sibling_legacy_free_active_skips_uninstall(): void {
+		$this->stub_wpdb();
+		Functions\when( 'get_option' )->alias(
+			static function ( $key, $default = false ) {
+				if ( 'active_plugins' === $key ) {
+					return array( 'x-articles-publisher/x-articles-publisher.php' );
+				}
+				return $default;
+			}
+		);
+		Functions\when( 'is_multisite' )->justReturn( false );
+		Functions\when( 'get_site_option' )->justReturn( array() );
+		Functions\when( 'plugin_basename' )->returnArg();
+
+		$this->assertFalse( wpxa_pro_is_active() );
+		$this->assertTrue(
+			wpxa_sibling_free_is_active( 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' )
+		);
+		wpxa_run_uninstall();
+		$this->assertSame( 0, $this->delete_option_calls );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_sibling_renamed_free_active_skips_uninstall(): void {
+		$this->stub_wpdb();
+		Functions\when( 'get_option' )->alias(
+			static function ( $key, $default = false ) {
+				if ( 'active_plugins' === $key ) {
+					return array( 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' );
+				}
+				return $default;
+			}
+		);
+		Functions\when( 'is_multisite' )->justReturn( false );
+		Functions\when( 'get_site_option' )->justReturn( array() );
+		Functions\when( 'plugin_basename' )->returnArg();
+
+		$this->assertTrue(
+			wpxa_sibling_free_is_active( 'x-articles-publisher/x-articles-publisher.php' )
+		);
+		wpxa_run_uninstall();
+		$this->assertSame( 0, $this->delete_option_calls );
 	}
 }

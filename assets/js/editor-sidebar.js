@@ -47,6 +47,8 @@
 		( Array.isArray( bootAccounts ) && bootAccounts.length > 0 );
 	var defaultMode = ( window.wpxaEditor && window.wpxaEditor.defaultMode ) || 'manual';
 	var isProActive = !! ( window.wpxaEditor && window.wpxaEditor.isProActive );
+	var canPublishPosts = !! ( window.wpxaEditor && window.wpxaEditor.canPublishPosts );
+	var bootCanEditPost = !! ( window.wpxaEditor && window.wpxaEditor.canEditPost );
 	var pricingUrl =
 		( window.wpxaEditor && window.wpxaEditor.pricingUrl ) || 'https://xarticles.pub/#pricing';
 
@@ -130,6 +132,7 @@
 	function CompanionTeaserSection( props ) {
 		var postId = props.postId;
 		var featuredMedia = props.featuredMedia;
+		var canPublish = !! props.canPublish;
 
 		var meta = useSelect( function ( selectStore ) {
 			return selectStore( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
@@ -264,6 +267,40 @@
 		}
 
 		function renderFreeTeaser() {
+			var actions = [
+				el(
+					Button,
+					{
+						key: 'intent',
+						isSecondary: true,
+						href: webIntentUrl( text ),
+						target: '_blank',
+						rel: 'noopener noreferrer',
+					},
+					i18n.openInX || 'Open in X'
+				),
+			];
+			if ( canPublish ) {
+				actions.unshift(
+					el(
+						Button,
+						{
+							key: 'post',
+							isPrimary: true,
+							isBusy: busy,
+							disabled: busy || over,
+							onClick: function () {
+								postTeaser( false );
+							},
+						},
+						i18n.postTeaser || 'Post teaser to X'
+					)
+				);
+			}
+			if ( busy ) {
+				actions.push( el( Spinner, { key: 'spinner' } ) );
+			}
+
 			return el(
 				Fragment,
 				null,
@@ -273,6 +310,7 @@
 					value: text,
 					onChange: setText,
 					rows: 6,
+					disabled: ! canPublish,
 				} ),
 				el(
 					'p',
@@ -284,7 +322,7 @@
 					' / ' + maxLength + ' ',
 					i18n.teaserCounter || 'characters (URLs count as 23)'
 				),
-				featuredMedia
+				featuredMedia && canPublish
 					? el( CheckboxControl, {
 							label: i18n.attachImage || 'Attach featured image',
 							checked: attachImage,
@@ -310,40 +348,14 @@
 							)
 					  )
 					: null,
-				teaserPostId
+				teaserPostId && canPublish
 					? el( 'p', { className: 'description' }, i18n.teaserRepostNote || '' )
 					: null,
 				error ? el( Notice, { status: 'error', isDismissible: false }, error ) : null,
 				message && ! error
 					? el( Notice, { status: 'success', isDismissible: false }, message )
 					: null,
-				el(
-					'div',
-					{ className: 'wpxa-editor-actions' },
-					el(
-						Button,
-						{
-							isPrimary: true,
-							isBusy: busy,
-							disabled: busy || over,
-							onClick: function () {
-								postTeaser( false );
-							},
-						},
-						i18n.postTeaser || 'Post teaser to X'
-					),
-					el(
-						Button,
-						{
-							isSecondary: true,
-							href: webIntentUrl( text ),
-							target: '_blank',
-							rel: 'noopener noreferrer',
-						},
-						i18n.openInX || 'Open in X'
-					),
-					busy ? el( Spinner, null ) : null
-				)
+				el( 'div', { className: 'wpxa-editor-actions' }, actions )
 			);
 		}
 
@@ -377,6 +389,45 @@
 		var featuredMedia = useSelect( function ( selectStore ) {
 			return selectStore( 'core/editor' ).getEditedPostAttribute( 'featured_media' ) || 0;
 		}, [] );
+
+		var postStatus = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getEditedPostAttribute( 'status' ) || '';
+		}, [] );
+
+		var postType = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getCurrentPostType() || '';
+		}, [] );
+
+		var canEditPost = useSelect(
+			function ( selectStore ) {
+				if ( ! postId ) {
+					return bootCanEditPost;
+				}
+				var core = selectStore( 'core' );
+				if ( postType && core && typeof core.canUserEditEntityRecord === 'function' ) {
+					var fromEntity = core.canUserEditEntityRecord( 'postType', postType, postId );
+					if ( typeof fromEntity === 'boolean' ) {
+						return fromEntity;
+					}
+				}
+				if ( postType && core && typeof core.canUser === 'function' ) {
+					var allowed = core.canUser( 'update', {
+						kind: 'postType',
+						name: postType,
+						id: postId,
+					} );
+					if ( typeof allowed === 'boolean' ) {
+						return allowed;
+					}
+				}
+				// Unresolved OPTIONS check: use the PHP flag for this post.
+				return bootCanEditPost;
+			},
+			[ postId, postType ]
+		);
+
+		var canPublish = canEditPost && canPublishPosts;
+		var canDraft = canEditPost && ( canPublishPosts || postStatus === 'publish' );
 
 		var editPost = useDispatch( 'core/editor' ).editPost;
 
@@ -719,83 +770,128 @@
 			);
 		}
 
-		children.push(
-			el(
-				'div',
-				{ key: 'primary', className: 'wpxa-editor-actions wpxa-editor-actions--primary' },
+		if ( canPublish || canDraft ) {
+			var primaryAction = primaryIsPublish
+				? canPublish
+					? 'publish'
+					: 'draft'
+				: canDraft
+					? 'draft'
+					: 'publish';
+			var primaryLabel =
+				primaryAction === 'publish'
+					? i18n.publishNow || 'Publish to X Articles'
+					: i18n.createDraft || 'Create X Draft';
+			var secondaryAction = null;
+			if ( primaryAction === 'publish' && canDraft ) {
+				secondaryAction = 'draft';
+			} else if ( primaryAction === 'draft' && canPublish ) {
+				secondaryAction = 'publish';
+			}
+			var secondaryLabel =
+				secondaryAction === 'publish'
+					? i18n.publishNow || 'Publish to X Articles'
+					: i18n.createDraft || 'Create X Draft';
+
+			children.push(
 				el(
-					Button,
-					{
-						isPrimary: true,
-						isBusy: busy,
-						disabled: busy,
-						onClick: function () {
-							runAction( primaryIsPublish ? 'publish' : 'draft' );
+					'div',
+					{ key: 'primary', className: 'wpxa-editor-actions wpxa-editor-actions--primary' },
+					el(
+						Button,
+						{
+							isPrimary: true,
+							isBusy: busy,
+							disabled: busy,
+							onClick: function () {
+								runAction( primaryAction );
+							},
 						},
-					},
-					primaryIsPublish
-						? i18n.publishNow || 'Publish to X Articles'
-						: i18n.createDraft || 'Create X Draft'
+						primaryLabel
+					),
+					busy ? el( Spinner, null ) : null
 				),
-				busy ? el( Spinner, null ) : null
-			),
-			el(
-				'div',
-				{ key: 'secondary', className: 'wpxa-editor-actions wpxa-editor-actions--secondary' },
 				el(
-					Button,
+					'div',
 					{
-						isSecondary: true,
-						disabled: busy,
-						onClick: function () {
-							runAction( primaryIsPublish ? 'draft' : 'publish' );
-						},
+						key: 'secondary',
+						className: 'wpxa-editor-actions wpxa-editor-actions--secondary',
 					},
-					primaryIsPublish
-						? i18n.createDraft || 'Create X Draft'
-						: i18n.publishNow || 'Publish to X Articles'
-				),
-				hasDraft
-					? el(
-							Button,
-							{
-								isSecondary: true,
-								disabled: busy,
-								onClick: function () {
-									runAction( 'publish-draft' );
+					secondaryAction
+						? el(
+								Button,
+								{
+									isSecondary: true,
+									disabled: busy,
+									onClick: function () {
+										runAction( secondaryAction );
+									},
 								},
-							},
-							i18n.publishDraft || 'Publish draft'
-					  )
-					: null,
-				articleUrl && isSafeXUrl( articleUrl )
-					? el(
-							Button,
-							{
-								isTertiary: true,
-								href: articleUrl,
-								target: '_blank',
-								rel: 'noopener noreferrer',
-							},
-							i18n.openOnX || 'Open on X'
-					  )
-					: null,
-				hasDraft
-					? el(
-							Button,
-							{
-								isSecondary: true,
-								isSmall: true,
-								disabled: busy,
-								onClick: function () {
-									runAction( 'draft', { force: true } );
+								secondaryLabel
+						  )
+						: null,
+					canPublish && hasDraft
+						? el(
+								Button,
+								{
+									isSecondary: true,
+									disabled: busy,
+									onClick: function () {
+										runAction( 'publish-draft' );
+									},
 								},
-							},
-							i18n.resetDraft || 'Reset & create new X draft'
-					  )
-					: null
-			)
-		);
+								i18n.publishDraft || 'Publish draft'
+						  )
+						: null,
+					articleUrl && isSafeXUrl( articleUrl )
+						? el(
+								Button,
+								{
+									isTertiary: true,
+									href: articleUrl,
+									target: '_blank',
+									rel: 'noopener noreferrer',
+								},
+								i18n.openOnX || 'Open on X'
+						  )
+						: null,
+					canDraft && hasDraft
+						? el(
+								Button,
+								{
+									isSecondary: true,
+									isSmall: true,
+									disabled: busy,
+									onClick: function () {
+										runAction( 'draft', { force: true } );
+									},
+								},
+								i18n.resetDraft || 'Reset & create new X draft'
+						  )
+						: null
+				)
+			);
+		} else if ( articleUrl && isSafeXUrl( articleUrl ) ) {
+			children.push(
+				el(
+					'div',
+					{
+						key: 'secondary',
+						className: 'wpxa-editor-actions wpxa-editor-actions--secondary',
+					},
+					el(
+						Button,
+						{
+							isTertiary: true,
+							href: articleUrl,
+							target: '_blank',
+							rel: 'noopener noreferrer',
+						},
+						i18n.openOnX || 'Open on X'
+					)
+				)
+			);
+		}
 
 		if ( panelEnabled( 'teaser' ) ) {
 			children.push(
@@ -803,6 +899,7 @@
 					key: 'teaser',
 					postId: postId,
 					featuredMedia: featuredMedia,
+					canPublish: canPublish,
 				} )
 			);
 		}
@@ -820,7 +917,7 @@
 							rel: 'noopener noreferrer',
 						},
 						i18n.proUpsell ||
-							'Want auto-publish, multi-account routing, or bulk backfill? See Pro'
+							'Want multi-account routing or bulk backfill? See Pro'
 					)
 				)
 			);

@@ -192,21 +192,29 @@ final class CrosslinkTest extends TestCase {
 		$crosslink->register_block();
 
 		$this->assertArrayHasKey( Crosslink::BLOCK, $captured );
+		$this->assertArrayHasKey( Crosslink::BLOCK_LEGACY_PREVIOUS, $captured );
 		$this->assertArrayHasKey( Crosslink::BLOCK_LEGACY, $captured );
-		$this->assertSame( 'x-articles-publisher/read-on-x', Crosslink::BLOCK );
+		$this->assertSame( 'radiancelux-article-publisher-for-x/read-on-x', Crosslink::BLOCK );
+		$this->assertSame( 'x-articles-publisher/read-on-x', Crosslink::BLOCK_LEGACY_PREVIOUS );
 		$this->assertSame( 'wp-x-articles/read-on-x', Crosslink::BLOCK_LEGACY );
 
-		$current = $captured[ Crosslink::BLOCK ];
-		$legacy  = $captured[ Crosslink::BLOCK_LEGACY ];
+		$current  = $captured[ Crosslink::BLOCK ];
+		$previous = $captured[ Crosslink::BLOCK_LEGACY_PREVIOUS ];
+		$legacy   = $captured[ Crosslink::BLOCK_LEGACY ];
 
 		$this->assertSame( array( $crosslink, 'render_block' ), $current['render_callback'] );
+		$this->assertSame( array( $crosslink, 'render_block' ), $previous['render_callback'] );
 		$this->assertSame( array( $crosslink, 'render_block' ), $legacy['render_callback'] );
 		$this->assertSame( 3, $current['api_version'] );
+		$this->assertSame( 3, $previous['api_version'] );
 		$this->assertSame( 3, $legacy['api_version'] );
+		$this->assertArrayHasKey( 'supports', $previous );
+		$this->assertFalse( $previous['supports']['inserter'] );
 		$this->assertArrayHasKey( 'supports', $legacy );
 		$this->assertFalse( $legacy['supports']['inserter'] );
 		$this->assertArrayNotHasKey( 'supports', $current );
 		$this->assertSame( 'wpxa-read-on-x-block', $current['editor_script'] );
+		$this->assertArrayNotHasKey( 'editor_script', $previous );
 		$this->assertArrayNotHasKey( 'editor_script', $legacy );
 
 		$post = $this->make_post();
@@ -215,7 +223,7 @@ final class CrosslinkTest extends TestCase {
 		Functions\when( 'get_post' )->justReturn( $post );
 
 		$attrs = array( 'label' => 'Read on X' );
-		foreach ( array( Crosslink::BLOCK, Crosslink::BLOCK_LEGACY ) as $block_name ) {
+		foreach ( array( Crosslink::BLOCK, Crosslink::BLOCK_LEGACY_PREVIOUS, Crosslink::BLOCK_LEGACY ) as $block_name ) {
 			$callback = $captured[ $block_name ]['render_callback'];
 			$html     = call_user_func( $callback, $attrs );
 			$this->assertStringContainsString( 'https://x.com/i/article/legacy-compat', $html, $block_name );

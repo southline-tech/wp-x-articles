@@ -15,7 +15,7 @@ if ( ! process.env.WPXA_BLUEPRINT ) {
 const bin = process.execPath;
 const args = playgroundNodeArgv();
 
-console.log( 'Starting WordPress Playground (PHP 8.2, SQLite, X Articles Publisher)…' );
+console.log( 'Starting WordPress Playground (PHP 8.2, SQLite, RadianceLux Article Publisher for X)…' );
 console.log( 'Blueprint:', resolveBlueprintPath() );
 console.log( 'Mount:', playgroundCliArgs().find( ( a ) => a.startsWith( '--mount=' ) ) );
 

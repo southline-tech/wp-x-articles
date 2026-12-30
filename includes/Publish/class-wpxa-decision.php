@@ -204,21 +204,103 @@ final class Decision {
 	}
 
 	/**
+	 * Post type publish capability for a post ID (e.g. publish_posts).
+	 *
+	 * Returns an empty string when the post or post type is missing so callers
+	 * can fail closed without relying on the publish_post meta capability alone
+	 * (which maps only to the type's publish_posts and does not check edit access).
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function publish_capability_for_post( int $post_id ): string {
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post instanceof \WP_Post ) {
+			return '';
+		}
+
+		return self::publish_capability_for_post_type( (string) $post->post_type );
+	}
+
+	/**
+	 * Post type publish capability for a post type slug.
+	 *
+	 * @param string $post_type Post type.
+	 */
+	public static function publish_capability_for_post_type( string $post_type ): string {
+		if ( '' === $post_type ) {
+			return '';
+		}
+
+		$post_type_object = get_post_type_object( $post_type );
+		if ( ! $post_type_object || empty( $post_type_object->cap->publish_posts ) ) {
+			return '';
+		}
+
+		return (string) $post_type_object->cap->publish_posts;
+	}
+
+	/**
+	 * Whether the current user may send content to X for a post (publish / teaser / publish-draft).
+	 *
+	 * Requires edit_post on the specific post plus the post type's publish capability.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function user_can_publish_action( int $post_id ): bool {
+		if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		$cap = self::publish_capability_for_post( $post_id );
+		return '' !== $cap && current_user_can( $cap );
+	}
+
+	/**
+	 * Whether the current user may create an X draft for a post.
+	 *
+	 * Publishers (edit_post + type publish cap) may draft unpublished posts they can edit.
+	 * Users without publish may draft only when they can edit_post and the WP post is already published.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function user_can_draft_action( int $post_id ): bool {
+		if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		$cap = self::publish_capability_for_post( $post_id );
+		if ( '' !== $cap && current_user_can( $cap ) ) {
+			return true;
+		}
+
+		return 'publish' === get_post_status( $post_id );
+	}
+
+	/**
 	 * Whether the current user may perform a manual publish/draft action.
 	 *
-	 * Requires publish_post, except drafting an already-published WP post
-	 * when the user can still edit_post.
+	 * Requires the post type's publish capability plus edit_post, except drafting
+	 * an already-published WP post when the user can still edit_post.
 	 *
 	 * @param \WP_Post $post         Post.
 	 * @param string   $forced_mode  publish|draft.
 	 */
 	private function user_can_manual( \WP_Post $post, string $forced_mode ): bool {
 		$post_id = (int) $post->ID;
-		if ( current_user_can( 'publish_post', $post_id ) ) {
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		$cap = self::publish_capability_for_post_type( (string) $post->post_type );
+		if ( '' !== $cap && current_user_can( $cap ) ) {
 			return true;
 		}
 
-		if ( 'draft' === $forced_mode && current_user_can( 'edit_post', $post_id ) ) {
+		if ( 'draft' === $forced_mode ) {
 			$status = get_post_status( $post );
 			if ( false === $status ) {
 				$status = (string) $post->post_status;

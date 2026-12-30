@@ -305,18 +305,18 @@ final class Publisher {
 	public function manual_publish_existing_draft( int $post_id ) {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof \WP_Post ) {
-			return new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		$decision = $this->decision->for_manual( $post, 'publish' );
 		if ( ! $decision['should'] ) {
-			return new \WP_Error( 'wpxa_skipped', __( 'Publishing skipped for this post.', 'x-articles-publisher' ), $decision );
+			return new \WP_Error( 'wpxa_skipped', __( 'Publishing skipped for this post.', 'radiancelux-article-publisher-for-x' ), $decision );
 		}
 
 		$article_id = Meta::get( $post_id, Meta::ARTICLE_ID );
 		$status     = Meta::get( $post_id, Meta::STATUS );
 		if ( '' === $article_id || Meta::STATUS_DRAFT_CREATED !== $status ) {
-			return new \WP_Error( 'wpxa_no_draft', __( 'No X draft exists for this post.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_no_draft', __( 'No X draft exists for this post.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		if ( $this->idempotency->is_published( $post_id ) ) {
@@ -324,7 +324,7 @@ final class Publisher {
 		}
 
 		if ( ! $this->idempotency->acquire_lock( $post_id ) ) {
-			return new \WP_Error( 'wpxa_locked', __( 'Another publish is already in progress.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_locked', __( 'Another publish is already in progress.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		try {
@@ -345,12 +345,12 @@ final class Publisher {
 	private function run_manual( int $post_id, string $mode, bool $force = false ) {
 		$post = get_post( $post_id );
 		if ( ! $post instanceof \WP_Post ) {
-			return new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'x-articles-publisher' ) );
+			return new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'radiancelux-article-publisher-for-x' ) );
 		}
 
 		$decision = $this->decision->for_manual( $post, $mode );
 		if ( ! $decision['should'] ) {
-			return new \WP_Error( 'wpxa_skipped', __( 'Publishing skipped for this post.', 'x-articles-publisher' ), $decision );
+			return new \WP_Error( 'wpxa_skipped', __( 'Publishing skipped for this post.', 'radiancelux-article-publisher-for-x' ), $decision );
 		}
 
 		return $this->run( $post_id, $mode, true, $force );
@@ -375,7 +375,7 @@ final class Publisher {
 			if ( Meta::STATUS_PUBLISHED === $status ) {
 				$error = new \WP_Error(
 					'wpxa_already_published',
-					__( 'This post is already published to X. The draft link cannot be reset.', 'x-articles-publisher' )
+					__( 'This post is already published to X. The draft link cannot be reset.', 'radiancelux-article-publisher-for-x' )
 				);
 				return $return_result ? $error : null;
 			}
@@ -398,7 +398,7 @@ final class Publisher {
 							'reason'     => 'draft_exists',
 							'article_id' => Meta::get( $post_id, Meta::ARTICLE_ID ),
 							'status'     => Meta::STATUS_DRAFT_CREATED,
-							'message'    => __( 'X draft already exists for this post.', 'x-articles-publisher' ),
+							'message'    => __( 'X draft already exists for this post.', 'radiancelux-article-publisher-for-x' ),
 						),
 						$post_id,
 						Meta::get_notices( $post_id ),
@@ -412,7 +412,7 @@ final class Publisher {
 
 		if ( ! $this->idempotency->acquire_lock( $post_id ) ) {
 			// Prior draft link is untouched (force never cleared it before the lock).
-			$error = new \WP_Error( 'wpxa_locked', __( 'Another publish is already in progress.', 'x-articles-publisher' ) );
+			$error = new \WP_Error( 'wpxa_locked', __( 'Another publish is already in progress.', 'radiancelux-article-publisher-for-x' ) );
 			return $return_result ? $error : null;
 		}
 
@@ -434,7 +434,7 @@ final class Publisher {
 
 			$post = get_post( $post_id );
 			if ( ! $post instanceof \WP_Post ) {
-				$error = new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'x-articles-publisher' ) );
+				$error = new \WP_Error( 'wpxa_missing_post', __( 'Post not found.', 'radiancelux-article-publisher-for-x' ) );
 				$this->store_failure( $post_id, $error, $force_retry );
 				return $return_result ? $error : null;
 			}
@@ -462,7 +462,7 @@ final class Publisher {
 				return $return_result ? $payload : null;
 			}
 			if ( ! is_array( $payload ) ) {
-				$error = new \WP_Error( 'wpxa_invalid_payload', __( 'Invalid draft payload.', 'x-articles-publisher' ) );
+				$error = new \WP_Error( 'wpxa_invalid_payload', __( 'Invalid draft payload.', 'radiancelux-article-publisher-for-x' ) );
 				$this->store_failure( $post_id, $error, $force_retry );
 				return $return_result ? $error : null;
 			}
@@ -480,7 +480,7 @@ final class Publisher {
 
 			$article_id = isset( $draft['data']['id'] ) ? (string) $draft['data']['id'] : '';
 			if ( '' === $article_id || ! preg_match( '/^[0-9]{1,19}$/', $article_id ) ) {
-				$error = new \WP_Error( 'wpxa_invalid_article_id', __( 'X API returned an invalid article id.', 'x-articles-publisher' ) );
+				$error = new \WP_Error( 'wpxa_invalid_article_id', __( 'X API returned an invalid article id.', 'radiancelux-article-publisher-for-x' ) );
 				$this->store_failure( $post_id, $error, $force_retry );
 				return $return_result ? $error : null;
 			}
@@ -499,11 +499,11 @@ final class Publisher {
 			Meta::set_notices( $post_id, $notices );
 
 			if ( 'draft' === $mode ) {
-				$message = __( 'X draft created.', 'x-articles-publisher' );
+				$message = __( 'X draft created.', 'radiancelux-article-publisher-for-x' );
 				if ( $cover_expected && ! $cover_attached ) {
-					$message = __( 'X draft created (without cover image).', 'x-articles-publisher' );
+					$message = __( 'X draft created (without cover image).', 'radiancelux-article-publisher-for-x' );
 				} elseif ( ! empty( $notices ) ) {
-					$message = __( 'X draft created (with notices).', 'x-articles-publisher' );
+					$message = __( 'X draft created (with notices).', 'radiancelux-article-publisher-for-x' );
 				}
 				$result = $this->enrich_result(
 					array(
@@ -566,7 +566,7 @@ final class Publisher {
 			'post_id'     => $seed_post,
 			'article_url' => $url,
 			'status'      => Meta::STATUS_PUBLISHED,
-			'message'     => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'x-articles-publisher' ),
+			'message'     => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'radiancelux-article-publisher-for-x' ),
 		);
 
 		/**
@@ -605,7 +605,7 @@ final class Publisher {
 				'post_id'     => Meta::get( $post_id, Meta::POST_ID ),
 				'article_url' => Meta::get( $post_id, Meta::ARTICLE_URL ),
 				'status'      => Meta::STATUS_PUBLISHED,
-				'message'     => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'x-articles-publisher' ),
+				'message'     => __( 'Published to X Articles. Edits on WordPress do not sync to X yet.', 'radiancelux-article-publisher-for-x' ),
 			),
 			$post_id,
 			Meta::get_notices( $post_id ),
@@ -684,7 +684,7 @@ final class Publisher {
 	 * @return string[]
 	 */
 	private function ensure_cover_notice( array $notices ): array {
-		$cover_hint = __( 'Cover image could not be uploaded to X.', 'x-articles-publisher' );
+		$cover_hint = __( 'Cover image could not be uploaded to X.', 'radiancelux-article-publisher-for-x' );
 		foreach ( $notices as $notice ) {
 			if ( false !== stripos( $notice, 'cover' ) || false !== stripos( $notice, 'media' ) || false !== stripos( $notice, 'upload' ) ) {
 				return $notices;
