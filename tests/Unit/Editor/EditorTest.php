@@ -158,6 +158,7 @@ final class EditorTest extends TestCase {
 		$this->assertStringContainsString( 'Decision::user_can_publish_action', $src );
 		$this->assertStringContainsString( 'Decision::user_can_draft_action', $src );
 		$this->assertStringContainsString( 'canPublishPosts', $src );
+		$this->assertStringContainsString( 'canEditPost', $src );
 		$this->assertStringContainsString( 'if ( $can_publish || $can_draft )', $src );
 	}
 }

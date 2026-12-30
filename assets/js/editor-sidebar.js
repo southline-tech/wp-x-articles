@@ -48,6 +48,7 @@
 	var defaultMode = ( window.wpxaEditor && window.wpxaEditor.defaultMode ) || 'manual';
 	var isProActive = !! ( window.wpxaEditor && window.wpxaEditor.isProActive );
 	var canPublishPosts = !! ( window.wpxaEditor && window.wpxaEditor.canPublishPosts );
+	var bootCanEditPost = !! ( window.wpxaEditor && window.wpxaEditor.canEditPost );
 	var pricingUrl =
 		( window.wpxaEditor && window.wpxaEditor.pricingUrl ) || 'https://xarticles.pub/#pricing';
 
@@ -393,22 +394,36 @@
 			return selectStore( 'core/editor' ).getEditedPostAttribute( 'status' ) || '';
 		}, [] );
 
+		var postType = useSelect( function ( selectStore ) {
+			return selectStore( 'core/editor' ).getCurrentPostType() || '';
+		}, [] );
+
 		var canEditPost = useSelect(
 			function ( selectStore ) {
 				if ( ! postId ) {
-					return false;
+					return bootCanEditPost;
 				}
 				var core = selectStore( 'core' );
-				if ( core && typeof core.canUser === 'function' ) {
-					var allowed = core.canUser( 'update', 'post', postId );
+				if ( postType && core && typeof core.canUserEditEntityRecord === 'function' ) {
+					var fromEntity = core.canUserEditEntityRecord( 'postType', postType, postId );
+					if ( typeof fromEntity === 'boolean' ) {
+						return fromEntity;
+					}
+				}
+				if ( postType && core && typeof core.canUser === 'function' ) {
+					var allowed = core.canUser( 'update', {
+						kind: 'postType',
+						name: postType,
+						id: postId,
+					} );
 					if ( typeof allowed === 'boolean' ) {
 						return allowed;
 					}
 				}
-				// Server REST permission_callback remains authoritative.
-				return true;
+				// Unresolved OPTIONS check: use the PHP flag for this post.
+				return bootCanEditPost;
 			},
-			[ postId ]
+			[ postId, postType ]
 		);
 
 		var canPublish = canEditPost && canPublishPosts;

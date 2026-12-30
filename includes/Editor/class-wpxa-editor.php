@@ -456,6 +456,7 @@ final class Editor {
 		$post_type         = (string) $screen->post_type;
 		$publish_cap       = Decision::publish_capability_for_post_type( $post_type );
 		$can_publish_posts = '' !== $publish_cap && current_user_can( $publish_cap );
+		$can_edit_post     = $post_id <= 0 || current_user_can( 'edit_post', $post_id );
 
 		wp_localize_script(
 			'wpxa-editor-sidebar',
@@ -469,6 +470,7 @@ final class Editor {
 				'isProActive'      => Settings::is_pro_active(),
 				'pricingUrl'       => Settings::PRICING_URL,
 				'canPublishPosts'  => $can_publish_posts,
+				'canEditPost'      => $can_edit_post,
 				'panels'           => array_values( $this->editor_panels( $post_id ) ),
 				'teaser'           => array(
 					'maxLength' => Teaser::MAX_WEIGHTED_LENGTH,

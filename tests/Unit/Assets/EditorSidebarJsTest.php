@@ -181,6 +181,9 @@ final class EditorSidebarJsTest extends TestCase {
 		);
 		$this->assertStringContainsString( 'if ( canPublish || canDraft )', $src );
 		$this->assertStringContainsString( 'canPublish: canPublish', $src );
-		$this->assertStringContainsString( 'core.canUser( \'update\', \'post\', postId )', $src );
+		$this->assertStringContainsString( "kind: 'postType'", $src );
+		$this->assertStringContainsString( 'canUserEditEntityRecord', $src );
+		$this->assertStringContainsString( 'bootCanEditPost', $src );
+		$this->assertStringNotContainsString( "core.canUser( 'update', 'post', postId )", $src );
 	}
 }
