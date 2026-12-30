@@ -186,5 +186,7 @@ final class LegacyFreeTakeoverTest extends TestCase {
 		$this->assertStringContainsString( 'pre_uninstall_plugin', $src );
 		$this->assertStringContainsString( 'deleted_plugin', $src );
 		$this->assertStringContainsString( 'wpxa_legacy_uninstall_snapshot', $src );
+		$this->assertStringContainsString( 'add_post_meta', $src );
+		$this->assertStringContainsString( 'wp_slash', $src );
 	}
 }

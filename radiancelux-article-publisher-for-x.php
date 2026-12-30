@@ -25,6 +25,13 @@ require_once __DIR__ . '/includes/class-wpxa-compat.php';
 $wpxa_is_bundled_pro_core = wpxa_is_bundled_pro_core( __FILE__ );
 
 /*
+ * Protect shared options if an older Free uninstall.php runs. Register even when
+ * this Free install is idle under Pro — otherwise deleting v1.1.3 wipes data Pro
+ * still needs. Idempotent if Pro’s bundled core also registers the same guard.
+ */
+wpxa_register_legacy_uninstall_guard();
+
+/*
  * Standalone Free must not boot when Pro already owns the stack. Pro may load
  * later alphabetically; check active_plugins / WPXAP_VERSION up front.
  *
@@ -35,9 +42,6 @@ if ( ! $wpxa_is_bundled_pro_core && wpxa_pro_plugin_is_active() ) {
 	wpxa_register_free_idle_under_pro_notice();
 	return;
 }
-
-// Protect shared options if an older Free uninstall.php runs while we own the stack.
-wpxa_register_legacy_uninstall_guard();
 
 $wpxa_constants_owned = ! defined( 'WPXA_VERSION' );
 
