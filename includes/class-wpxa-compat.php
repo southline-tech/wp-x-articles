@@ -334,13 +334,22 @@ if ( ! function_exists( 'wpxa_restore_shared_state_for_blog' ) ) {
 	function wpxa_restore_shared_state_for_blog( array $state ): void {
 		foreach ( array( 'settings' => 'wpxa_settings', 'tokens' => 'wpxa_tokens', 'crypto_key' => 'wpxa_crypto_key' ) as $field => $option ) {
 			$snap = isset( $state[ $field ] ) && is_array( $state[ $field ] ) ? $state[ $field ] : array();
-			if ( ! empty( $snap['present'] ) && array_key_exists( 'value', $snap ) ) {
-				wpxa_restore_option_unfiltered( $option, $snap['value'] );
+			if ( empty( $snap['present'] ) || ! array_key_exists( 'value', $snap ) ) {
+				continue;
 			}
+			$sentinel = new \stdClass();
+			if ( get_option( $option, $sentinel ) !== $sentinel ) {
+				// Guarded legacy uninstall (e.g. Pro still active) left the option in place.
+				continue;
+			}
+			wpxa_restore_option_unfiltered( $option, $snap['value'] );
 		}
 
-		$meta = isset( $state['postmeta'] ) && is_array( $state['postmeta'] ) ? $state['postmeta'] : array();
-		foreach ( $meta as $row ) {
+		$snapshot_meta = isset( $state['postmeta'] ) && is_array( $state['postmeta'] ) ? $state['postmeta'] : array();
+		$current_meta  = wpxa_capture_shared_state_for_blog();
+		$remaining     = isset( $current_meta['postmeta'] ) && is_array( $current_meta['postmeta'] ) ? $current_meta['postmeta'] : array();
+
+		foreach ( $snapshot_meta as $row ) {
 			if ( ! is_array( $row ) || ! isset( $row['post_id'], $row['meta_key'] ) ) {
 				continue;
 			}
@@ -349,8 +358,31 @@ if ( ! function_exists( 'wpxa_restore_shared_state_for_blog' ) ) {
 			if ( $post_id <= 0 || 0 !== strpos( $meta_key, '_wpxa_' ) ) {
 				continue;
 			}
-			$value = maybe_unserialize( $row['meta_value'] ?? '' );
-			add_post_meta( $post_id, $meta_key, wp_slash( $value ) );
+
+			$raw_value = (string) ( $row['meta_value'] ?? '' );
+			$match     = null;
+			foreach ( $remaining as $idx => $existing ) {
+				if ( ! is_array( $existing ) ) {
+					continue;
+				}
+				if ( (int) ( $existing['post_id'] ?? 0 ) !== $post_id ) {
+					continue;
+				}
+				if ( (string) ( $existing['meta_key'] ?? '' ) !== $meta_key ) {
+					continue;
+				}
+				if ( (string) ( $existing['meta_value'] ?? '' ) !== $raw_value ) {
+					continue;
+				}
+				$match = $idx;
+				break;
+			}
+			if ( null !== $match ) {
+				unset( $remaining[ $match ] );
+				continue;
+			}
+
+			add_post_meta( $post_id, $meta_key, wp_slash( maybe_unserialize( $raw_value ) ) );
 		}
 	}
 }
@@ -412,46 +444,9 @@ if ( ! function_exists( 'wpxa_restore_shared_state_all_blogs' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpxa_legacy_uninstall_soften_redefine_warning' ) ) {
-	/**
-	 * Soften E_WARNING briefly so WP’s later define( WP_UNINSTALL_PLUGIN ) is quiet.
-	 *
-	 * We may define WP_UNINSTALL_PLUGIN during pre_uninstall_plugin so we can
-	 * include_once the legacy uninstall.php and restore before uninstall_plugin()
-	 * returns. WordPress then calls define() again; that expected redefine warning
-	 * is masked until restore / shutdown clears it.
-	 */
-	function wpxa_legacy_uninstall_soften_redefine_warning(): void {
-		if ( isset( $GLOBALS['wpxa_legacy_uninstall_er_prev'] ) ) {
-			return;
-		}
-		$GLOBALS['wpxa_legacy_uninstall_er_prev'] = error_reporting();
-		error_reporting( (int) $GLOBALS['wpxa_legacy_uninstall_er_prev'] & ~E_WARNING );
-	}
-}
-
-if ( ! function_exists( 'wpxa_legacy_uninstall_restore_error_reporting' ) ) {
-	/**
-	 * Undo wpxa_legacy_uninstall_soften_redefine_warning().
-	 */
-	function wpxa_legacy_uninstall_restore_error_reporting(): void {
-		if ( ! isset( $GLOBALS['wpxa_legacy_uninstall_er_prev'] ) ) {
-			return;
-		}
-		error_reporting( (int) $GLOBALS['wpxa_legacy_uninstall_er_prev'] );
-		unset( $GLOBALS['wpxa_legacy_uninstall_er_prev'] );
-	}
-}
-
 if ( ! function_exists( 'wpxa_legacy_uninstall_snapshot' ) ) {
 	/**
-	 * pre_uninstall_plugin: snapshot, run legacy wipe, restore before return.
-	 *
-	 * WordPress include_once’s uninstall.php then returns with no post-uninstall
-	 * action when uninstall.php exists. Direct uninstall_plugin() therefore never
-	 * reaches deleted_plugin. We include_once the legacy uninstall ourselves during
-	 * this action (after snapshot), restore immediately, then WP’s later
-	 * include_once is a no-op — covering both delete_plugins() and direct calls.
+	 * pre_uninstall_plugin: snapshot shared data before a legacy Free uninstall wipe.
 	 *
 	 * @param string $plugin Plugin basename being uninstalled.
 	 */
@@ -460,70 +455,33 @@ if ( ! function_exists( 'wpxa_legacy_uninstall_snapshot' ) ) {
 		if ( ! in_array( $plugin, wpxa_free_legacy_basenames(), true ) ) {
 			return;
 		}
-		if ( ! empty( $GLOBALS['wpxa_legacy_uninstall_guard_running'] ) ) {
-			return;
-		}
 
 		/*
-		 * Request-scoped memory only. No temp options/files; tokens stay in their
-		 * existing encrypted option form while held here.
+		 * Request-scoped memory only — deleted_plugin restores in the same
+		 * delete_plugins() request after legacy uninstall.php returns. No temp
+		 * options/files; tokens stay in their existing encrypted option form.
 		 */
 		$GLOBALS['wpxa_legacy_uninstall_snapshot'] = array(
 			'plugin' => $plugin,
 			'blogs'  => wpxa_capture_shared_state_all_blogs(),
 		);
-
-		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
-			// Cannot include uninstall.php here; restore after uninstall_plugin returns.
-			add_action( 'shutdown', 'wpxa_legacy_uninstall_restore_from_shutdown', 0 );
-			return;
-		}
-
-		$uninstall_file = WP_PLUGIN_DIR . '/' . dirname( $plugin ) . '/uninstall.php';
-		if ( ! is_readable( $uninstall_file ) ) {
-			// No uninstall.php wipe to intercept.
-			$GLOBALS['wpxa_legacy_uninstall_snapshot'] = null;
-			return;
-		}
-
-		$defined_by_us = false;
-		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
-			define( 'WP_UNINSTALL_PLUGIN', $plugin );
-			$defined_by_us = true;
-		}
-
-		if ( function_exists( 'wp_register_plugin_realpath' ) ) {
-			wp_register_plugin_realpath( WP_PLUGIN_DIR . '/' . $plugin );
-		}
-
-		$GLOBALS['wpxa_legacy_uninstall_guard_running'] = true;
-		include_once $uninstall_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable
-		wpxa_legacy_uninstall_restore( $plugin );
-		$GLOBALS['wpxa_legacy_uninstall_guard_running'] = false;
-
-		if ( $defined_by_us ) {
-			// WP will define( WP_UNINSTALL_PLUGIN ) again after this action returns.
-			wpxa_legacy_uninstall_soften_redefine_warning();
-			add_action( 'shutdown', 'wpxa_legacy_uninstall_restore_error_reporting', 0 );
-		}
 	}
 }
 
 if ( ! function_exists( 'wpxa_legacy_uninstall_restore' ) ) {
 	/**
-	 * Restore shared data after a legacy Free uninstall wipe (idempotent).
+	 * deleted_plugin: restore shared data after a legacy Free uninstall wipe.
 	 *
-	 * Called immediately after the guarded include of legacy uninstall.php, and
-	 * again from deleted_plugin / shutdown as a safety net when the early path
-	 * could not run.
+	 * WordPress includes uninstall.php from uninstall_plugin() and returns
+	 * without firing a generic post-uninstall action when uninstall.php exists.
+	 * deleted_plugin runs next in delete_plugins() (even if filesystem delete fails).
+	 * Restore is idempotent: only missing options/meta rows are written back.
 	 *
 	 * @param string $plugin  Plugin basename that was uninstalled/deleted.
 	 * @param bool   $deleted Whether the plugin files were removed (unused).
 	 */
 	function wpxa_legacy_uninstall_restore( $plugin, $deleted = false ): void {
 		unset( $deleted );
-		wpxa_legacy_uninstall_restore_error_reporting();
-
 		$plugin = plugin_basename( (string) $plugin );
 		$snap   = isset( $GLOBALS['wpxa_legacy_uninstall_snapshot'] ) && is_array( $GLOBALS['wpxa_legacy_uninstall_snapshot'] )
 			? $GLOBALS['wpxa_legacy_uninstall_snapshot']
@@ -545,38 +503,16 @@ if ( ! function_exists( 'wpxa_legacy_uninstall_restore' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpxa_legacy_uninstall_restore_from_shutdown' ) ) {
-	/**
-	 * shutdown safety net when snapshot could not be restored inline.
-	 */
-	function wpxa_legacy_uninstall_restore_from_shutdown(): void {
-		$snap = isset( $GLOBALS['wpxa_legacy_uninstall_snapshot'] ) && is_array( $GLOBALS['wpxa_legacy_uninstall_snapshot'] )
-			? $GLOBALS['wpxa_legacy_uninstall_snapshot']
-			: null;
-		if ( ! is_array( $snap ) ) {
-			wpxa_legacy_uninstall_restore_error_reporting();
-			return;
-		}
-		$plugin = isset( $snap['plugin'] ) ? (string) $snap['plugin'] : '';
-		if ( '' === $plugin ) {
-			$GLOBALS['wpxa_legacy_uninstall_snapshot'] = null;
-			wpxa_legacy_uninstall_restore_error_reporting();
-			return;
-		}
-		wpxa_legacy_uninstall_restore( $plugin );
-	}
-}
-
 if ( ! function_exists( 'wpxa_register_legacy_uninstall_guard' ) ) {
 	/**
 	 * Guard shared data when an unguarded legacy Free uninstall.php runs.
 	 *
-	 * Flow:
-	 * 1. pre_uninstall_plugin — snapshot, include_once legacy uninstall.php, restore
-	 * 2. WordPress’s own include_once is a no-op; uninstall_plugin() returns with data intact
-	 * 3. deleted_plugin / shutdown — idempotent safety net if the early path could not run
+	 * Flow in delete_plugins():
+	 * 1. pre_uninstall_plugin — snapshot shared state into request memory
+	 * 2. legacy uninstall.php — may wipe options/meta (or skip when Pro/sibling guard runs)
+	 * 3. deleted_plugin — restore only what is missing
 	 *
-	 * Idempotent: safe when both idle Free and Pro’s bundled core call this.
+	 * Idempotent registration: safe when both idle Free and Pro’s bundled core call this.
 	 * Only legacy Free basenames are guarded. Uninstalling this renamed Free
 	 * plugin itself does not snapshot, so its wipe still runs normally.
 	 */
@@ -587,7 +523,6 @@ if ( ! function_exists( 'wpxa_register_legacy_uninstall_guard' ) ) {
 		$GLOBALS['wpxa_legacy_uninstall_guard_registered'] = true;
 
 		add_action( 'pre_uninstall_plugin', 'wpxa_legacy_uninstall_snapshot', 10, 1 );
-		// Safety net for delete_plugins() if the early include path could not run.
 		add_action( 'deleted_plugin', 'wpxa_legacy_uninstall_restore', 10, 2 );
 	}
 }

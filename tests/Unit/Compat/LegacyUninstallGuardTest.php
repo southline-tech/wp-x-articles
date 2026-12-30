@@ -17,13 +17,27 @@ use WPXA\Tests\Unit\TestCase;
  */
 final class LegacyUninstallGuardTest extends TestCase {
 
+	/**
+	 * Live `_wpxa_*` rows returned by the $wpdb mock during restore checks.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	private array $live_meta_rows = array();
+
+	/**
+	 * Multi-value post meta rows accumulated by add_post_meta stubs.
+	 *
+	 * @var array<int,array<string,array<int,mixed>>>
+	 */
+	private array $post_meta_multi = array();
+
 	protected function setUp(): void {
 		parent::setUp();
 		require_once WPXA_DIR . 'includes/class-wpxa-compat.php';
-		$GLOBALS['wpxa_legacy_uninstall_snapshot']          = null;
-		$GLOBALS['wpxa_legacy_uninstall_guard_registered']  = null;
-		$GLOBALS['wpxa_legacy_uninstall_guard_running']     = null;
-		$GLOBALS['wpxa_legacy_uninstall_er_prev']           = null;
+		$GLOBALS['wpxa_legacy_uninstall_snapshot']         = null;
+		$GLOBALS['wpxa_legacy_uninstall_guard_registered'] = null;
+		$this->live_meta_rows                               = array();
+		$this->post_meta_multi                              = array();
 
 		Functions\when( 'plugin_basename' )->alias(
 			static function ( $file ) {
@@ -65,49 +79,44 @@ final class LegacyUninstallGuardTest extends TestCase {
 			function ( $post_id, $key, $value, $unique = false ) {
 				$post_id = (int) $post_id;
 				$key     = (string) $key;
+				$raw     = is_string( $value ) ? stripslashes( $value ) : $value;
+				$this->live_meta_rows[] = array(
+					'post_id'    => $post_id,
+					'meta_key'   => $key,
+					'meta_value' => is_string( $raw ) ? $raw : (string) $raw,
+				);
 				if ( ! isset( $this->post_meta[ $post_id ][ $key ] ) ) {
-					$this->post_meta[ $post_id ][ $key ] = $value;
+					$this->post_meta[ $post_id ][ $key ] = $raw;
 					return true;
 				}
-				// Preserve duplicates as a list when a second row is added.
 				$existing = $this->post_meta[ $post_id ][ $key ];
 				if ( ! isset( $this->post_meta_multi[ $post_id ][ $key ] ) ) {
 					$this->post_meta_multi[ $post_id ][ $key ] = array( $existing );
 				}
-				$this->post_meta_multi[ $post_id ][ $key ][] = $value;
-				$this->post_meta[ $post_id ][ $key ]         = $value;
+				$this->post_meta_multi[ $post_id ][ $key ][] = $raw;
+				$this->post_meta[ $post_id ][ $key ]         = $raw;
 				return true;
 			}
 		);
 	}
 
-	/**
-	 * Multi-value post meta rows accumulated by add_post_meta stubs.
-	 *
-	 * @var array<int,array<string,array<int,mixed>>>
-	 */
-	private array $post_meta_multi = array();
-
 	protected function tearDown(): void {
 		$GLOBALS['wpxa_legacy_uninstall_snapshot']         = null;
 		$GLOBALS['wpxa_legacy_uninstall_guard_registered'] = null;
-		$GLOBALS['wpxa_legacy_uninstall_guard_running']    = null;
-		$GLOBALS['wpxa_legacy_uninstall_er_prev']          = null;
-		$this->post_meta_multi                             = array();
+		$this->live_meta_rows                               = array();
+		$this->post_meta_multi                              = array();
 		parent::tearDown();
 	}
 
-	/**
-	 * @return object
-	 */
-	private function make_wpdb_with_meta( array $rows ) {
-		return new class( $rows ) {
+	private function bind_wpdb(): void {
+		global $wpdb;
+		$self = $this;
+		$wpdb = new class( $self ) {
 			public string $postmeta = 'wp_postmeta';
-			/** @var array<int,array<string,mixed>> */
-			private array $rows;
+			private LegacyUninstallGuardTest $test;
 
-			public function __construct( array $rows ) {
-				$this->rows = $rows;
+			public function __construct( LegacyUninstallGuardTest $test ) {
+				$this->test = $test;
 			}
 
 			public function prepare( string $query, ...$args ): string {
@@ -122,9 +131,16 @@ final class LegacyUninstallGuardTest extends TestCase {
 			 * @return array<int,array<string,mixed>>
 			 */
 			public function get_results( string $query, $output = null ): array {
-				return $this->rows;
+				return $this->test->live_meta_rows_for_wpdb();
 			}
 		};
+	}
+
+	/**
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function live_meta_rows_for_wpdb(): array {
+		return $this->live_meta_rows;
 	}
 
 	/**
@@ -136,24 +152,21 @@ final class LegacyUninstallGuardTest extends TestCase {
 		$this->options['wpxa_tokens']     = array( 'access_token' => 'enc-token' );
 		$this->options['wpxa_crypto_key'] = 'site-key-material';
 		$this->post_meta[42]['_wpxa_url'] = 'https://x.com/i/article/1';
-
-		global $wpdb;
-		$wpdb = $this->make_wpdb_with_meta(
+		$this->live_meta_rows             = array(
 			array(
-				array(
-					'post_id'    => 42,
-					'meta_key'   => '_wpxa_url',
-					'meta_value' => 'https://x.com/i/article/1',
-				),
-			)
+				'post_id'    => 42,
+				'meta_key'   => '_wpxa_url',
+				'meta_value' => 'https://x.com/i/article/1',
+			),
 		);
+		$this->bind_wpdb();
 
-		// Force the fallback path (no early include): WP_PLUGIN_DIR unset in this process.
 		wpxa_legacy_uninstall_snapshot( 'x-articles-publisher/x-articles-publisher.php' );
 		$this->assertIsArray( $GLOBALS['wpxa_legacy_uninstall_snapshot'] );
 
 		unset( $this->options['wpxa_settings'], $this->options['wpxa_tokens'], $this->options['wpxa_crypto_key'] );
 		unset( $this->post_meta[42]['_wpxa_url'] );
+		$this->live_meta_rows = array();
 
 		wpxa_legacy_uninstall_restore( 'x-articles-publisher/x-articles-publisher.php', false );
 
@@ -169,9 +182,14 @@ final class LegacyUninstallGuardTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_restore_preserves_backslashes_and_duplicate_meta_rows(): void {
-		global $wpdb;
-		$wpdb = $this->make_wpdb_with_meta(
-			array(
+		$this->live_meta_rows = array();
+		$this->bind_wpdb();
+
+		$state = array(
+			'settings'   => array( 'present' => false ),
+			'tokens'     => array( 'present' => false ),
+			'crypto_key' => array( 'present' => false ),
+			'postmeta'   => array(
 				array(
 					'post_id'    => 7,
 					'meta_key'   => '_wpxa_path',
@@ -182,14 +200,7 @@ final class LegacyUninstallGuardTest extends TestCase {
 					'meta_key'   => '_wpxa_path',
 					'meta_value' => 'D:\\mirror\\article',
 				),
-			)
-		);
-
-		$state = array(
-			'settings'   => array( 'present' => false ),
-			'tokens'     => array( 'present' => false ),
-			'crypto_key' => array( 'present' => false ),
-			'postmeta'   => $wpdb->get_results( 'SELECT' ),
+			),
 		);
 
 		$this->post_meta       = array();
@@ -197,7 +208,7 @@ final class LegacyUninstallGuardTest extends TestCase {
 		wpxa_restore_shared_state_for_blog( $state );
 
 		$this->assertSame(
-			array( addslashes( 'C:\\uploads\\article' ), addslashes( 'D:\\mirror\\article' ) ),
+			array( 'C:\\uploads\\article', 'D:\\mirror\\article' ),
 			$this->post_meta_multi[7]['_wpxa_path']
 		);
 	}
@@ -206,48 +217,34 @@ final class LegacyUninstallGuardTest extends TestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function test_inline_restore_via_early_include_of_legacy_uninstall(): void {
-		$plugins_root = sys_get_temp_dir() . '/wpxa-plugins-' . uniqid( '', true );
-		$legacy_dir   = $plugins_root . '/x-articles-publisher';
-		mkdir( $legacy_dir, 0777, true );
-		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			$legacy_dir . '/uninstall.php',
-			'<?php
-			if ( ! defined( "WP_UNINSTALL_PLUGIN" ) ) { exit; }
-			delete_option( "wpxa_settings" );
-			delete_option( "wpxa_tokens" );
-			delete_option( "wpxa_crypto_key" );
-			'
+	public function test_restore_does_not_duplicate_meta_when_guarded_uninstall_left_data(): void {
+		$this->options['wpxa_settings']   = array( 'default_title' => 'KEEP-ME' );
+		$this->options['wpxa_tokens']     = array( 'access_token' => 'enc-token' );
+		$this->options['wpxa_crypto_key'] = 'site-key-material';
+		$this->live_meta_rows             = array(
+			array(
+				'post_id'    => 1,
+				'meta_key'   => '_wpxa_status',
+				'meta_value' => 'published',
+			),
+			array(
+				'post_id'    => 1,
+				'meta_key'   => '_wpxa_status',
+				'meta_value' => 'queued',
+			),
 		);
+		$this->bind_wpdb();
 
-		if ( ! defined( 'WP_PLUGIN_DIR' ) ) {
-			define( 'WP_PLUGIN_DIR', $plugins_root );
-		} else {
-			$this->markTestSkipped( 'WP_PLUGIN_DIR already defined in this process.' );
-		}
+		wpxa_legacy_uninstall_snapshot( 'x-articles-publisher/x-articles-publisher.php' );
 
-		$this->options['wpxa_settings']   = array( 'default_title' => 'INLINE-KEEP' );
-		$this->options['wpxa_tokens']     = array( 'access_token' => 'enc' );
-		$this->options['wpxa_crypto_key'] = 'key';
+		// Guarded legacy uninstall (Pro active) left shared data intact.
+		$this->assertCount( 2, $this->live_meta_rows );
+		wpxa_legacy_uninstall_restore( 'x-articles-publisher/x-articles-publisher.php', true );
 
-		global $wpdb;
-		$wpdb = $this->make_wpdb_with_meta( array() );
-
-		$plugin = 'x-articles-publisher/x-articles-publisher.php';
-		wpxa_legacy_uninstall_snapshot( $plugin );
-
-		// Early include + restore should have finished before this assertion — data intact,
-		// snapshot cleared (covers direct uninstall_plugin() with no deleted_plugin).
-		$this->assertNull( $GLOBALS['wpxa_legacy_uninstall_snapshot'] );
-		$this->assertSame( array( 'default_title' => 'INLINE-KEEP' ), $this->options['wpxa_settings'] );
-		$this->assertSame( array( 'access_token' => 'enc' ), $this->options['wpxa_tokens'] );
-		$this->assertSame( 'key', $this->options['wpxa_crypto_key'] );
-		$this->assertTrue( defined( 'WP_UNINSTALL_PLUGIN' ) );
-
-		// Cleanup temp files.
-		unlink( $legacy_dir . '/uninstall.php' );
-		rmdir( $legacy_dir );
-		rmdir( $plugins_root );
+		$this->assertCount( 2, $this->live_meta_rows );
+		$this->assertSame( array( 'default_title' => 'KEEP-ME' ), $this->options['wpxa_settings'] );
+		$this->assertSame( array( 'access_token' => 'enc-token' ), $this->options['wpxa_tokens'] );
+		$this->assertSame( 'site-key-material', $this->options['wpxa_crypto_key'] );
 	}
 
 	/**
@@ -256,9 +253,7 @@ final class LegacyUninstallGuardTest extends TestCase {
 	 */
 	public function test_renamed_plugin_uninstall_does_not_snapshot(): void {
 		$this->options['wpxa_settings'] = array( 'default_title' => 'KEEP-ME' );
-
-		global $wpdb;
-		$wpdb = $this->make_wpdb_with_meta( array() );
+		$this->bind_wpdb();
 
 		wpxa_legacy_uninstall_snapshot( 'radiancelux-article-publisher-for-x/radiancelux-article-publisher-for-x.php' );
 		$this->assertNull( $GLOBALS['wpxa_legacy_uninstall_snapshot'] );
@@ -269,7 +264,7 @@ final class LegacyUninstallGuardTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_register_hooks_are_idempotent_and_wire_pre_uninstall(): void {
-		$this->actions = array();
+		$this->actions                                         = array();
 		$GLOBALS['wpxa_legacy_uninstall_guard_registered'] = null;
 
 		wpxa_register_legacy_uninstall_guard();
@@ -294,5 +289,18 @@ final class LegacyUninstallGuardTest extends TestCase {
 		$this->assertNotFalse( $guard_pos );
 		$this->assertNotFalse( $idle_pos );
 		$this->assertLessThan( $idle_pos, $guard_pos );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_guard_source_does_not_include_foreign_uninstall_or_touch_error_reporting(): void {
+		$path = WPXA_DIR . 'includes/class-wpxa-compat.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+		$this->assertStringNotContainsString( 'WP_UNINSTALL_PLUGIN', $src );
+		$this->assertStringNotContainsString( 'error_reporting', $src );
+		$this->assertStringNotContainsString( 'include_once', $src );
 	}
 }
