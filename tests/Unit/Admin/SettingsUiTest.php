@@ -246,6 +246,21 @@ final class SettingsUiTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/settings_errors\s*\(\s*\)/', $src );
 	}
 
+	public function test_upgrade_tab_lists_free_auto_publish(): void {
+		$path = WPXA_DIR . 'includes/Admin/class-wpxa-settings.php';
+		$src  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertIsString( $src );
+
+		$pos = strpos( $src, "__( 'Auto-publish on WordPress publish'" );
+		$this->assertNotFalse( $pos );
+		$snippet = substr( $src, $pos, 420 );
+		$this->assertStringContainsString( "__( 'Yes', 'radiancelux-article-publisher-for-x' )", $snippet );
+		$this->assertDoesNotMatchRegularExpression(
+			"/Auto-publish on WordPress publish[\s\S]{0,280}__\(\s*'—'/",
+			$snippet
+		);
+	}
+
 	public function test_enqueue_assets_loads_settings_script_with_saving_i18n(): void {
 		/** @var array<int,array<int,mixed>> $styles */
 		$styles = array();
