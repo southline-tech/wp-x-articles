@@ -15,8 +15,10 @@ export default async function globalSetup(): Promise<void> {
 
 	while ( Date.now() < deadline ) {
 		try {
-			const res = await fetch( `${ base }/wp-login.php` );
-			if ( res.ok ) {
+			// Playground auto-login can 302-loop /wp-login.php when fetch follows
+			// redirects; treat a non-followed 2xx/3xx as "server is up".
+			const res = await fetch( `${ base }/wp-login.php`, { redirect: 'manual' } );
+			if ( res.status >= 200 && res.status < 400 ) {
 				// Seed writes seed-urls.json into the mounted plugin tree.
 				if ( fs.existsSync( seedUrls ) ) {
 					const raw = fs.readFileSync( seedUrls, 'utf8' );
